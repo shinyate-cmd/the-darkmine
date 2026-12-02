@@ -69,6 +69,32 @@
       gap: 8px;
     }
 
+    .title-screen {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 28px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+
+    .title-heading {
+      margin: 0;
+      font-size: 28px;
+      color: var(--accent);
+    }
+
+    .game-view {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+
+    .hidden {
+      display: none !important;
+    }
+
     button {
       background: var(--panel-alt);
       color: var(--text);
@@ -189,22 +215,32 @@
       </div>
     </header>
 
-    <section class="panel" aria-label="パーティーと所持品">
-      <h2 class="section-title">現在の状態</h2>
-      <div id="statusSummary" class="help-note" style="margin-bottom: 10px;">未開始</div>
-      <div id="partyArea" class="party-grid"></div>
+    <!-- 独立したタイトル画面 -->
+    <section id="titleScreen" class="title-screen" aria-label="タイトル画面">
+      <h1 class="title-heading">ザ・ダークマイン</h1>
+      <div id="titleIntroBox" class="log-box" role="region" aria-live="polite" aria-label="タイトル案内"></div>
+      <div id="titleChoicesArea" class="choices"></div>
     </section>
 
-    <main class="panel">
-      <h2 class="section-title">現在の場面</h2>
-      <div id="logBox" class="log-box" role="region" aria-live="polite" aria-label="場面テキスト"></div>
-    </main>
+    <!-- ゲーム本編・進行画面（場面 → 選択 → 現在の状態の順） -->
+    <div id="gameView" class="game-view hidden">
+      <main class="panel">
+        <h2 class="section-title">現在の場面</h2>
+        <div id="logBox" class="log-box" role="region" aria-live="polite" aria-label="場面テキスト"></div>
+      </main>
 
-    <section class="panel" aria-label="行動選択">
-      <h2 class="section-title">選択（数字キー 1〜9 でも選択可能）</h2>
-      <div id="customInputArea" style="margin-bottom: 10px;"></div>
-      <div id="choicesArea" class="choices"></div>
-    </section>
+      <section class="panel" aria-label="行動選択">
+        <h2 class="section-title">選択（数字キー 1〜9 でも選択可能）</h2>
+        <div id="customInputArea" style="margin-bottom: 10px;"></div>
+        <div id="choicesArea" class="choices"></div>
+      </section>
+
+      <section class="panel" aria-label="現在の状態">
+        <h2 class="section-title">現在の状態</h2>
+        <div id="statusSummary" class="help-note" style="margin-bottom: 10px;">未開始</div>
+        <div id="partyArea" class="party-grid"></div>
+      </section>
+    </div>
   </div>
 
   <script>
@@ -429,10 +465,6 @@
       battle: null
     };
 
-    function randInt(min, max) {
-      return Math.floor(Math.random() * (max - min + 1)) + min;
-    }
-
     function pickRandom(arr) {
       return arr[Math.floor(Math.random() * arr.length)];
     }
@@ -447,7 +479,7 @@
     function createCharacter(name, jobKey, trait = null, isProtagonist = false) {
       const job = JOBS[jobKey];
       const chosenTrait = trait || rollTrait();
-      const jitter = () => (0.92 + Math.random() * 0.16);
+      const jitter = () => 0.92 + Math.random() * 0.16;
       const maxHp = Math.max(40, Math.round(job.base.hp * jitter()));
       return {
         id: `${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
@@ -481,7 +513,6 @@
       return pool;
     }
 
-    // 特性と装備を反映した実効ステータス計算
     function getEffectiveStats(char, party) {
       const wBonus = EQUIP_CLASSES[char.weaponClass] || EQUIP_CLASSES[1];
       const aBonus = EQUIP_CLASSES[char.armorClass] || EQUIP_CLASSES[1];
@@ -492,7 +523,7 @@
       let eva = char.baseEva;
       let hate = char.baseHate;
 
-      let pctMod = 0; // ATK/MAG/DEF 共通％補正
+      let pctMod = 0;
 
       const aliveParty = party.filter((p) => p.hp > 0);
       const hasSad = aliveParty.some((p) => p.trait === "サド");
@@ -560,6 +591,10 @@
     // =========================================================
     const els = {
       headerStatus: document.getElementById("headerStatus"),
+      titleScreen: document.getElementById("titleScreen"),
+      titleIntroBox: document.getElementById("titleIntroBox"),
+      titleChoicesArea: document.getElementById("titleChoicesArea"),
+      gameView: document.getElementById("gameView"),
       statusSummary: document.getElementById("statusSummary"),
       partyArea: document.getElementById("partyArea"),
       logBox: document.getElementById("logBox"),
@@ -572,9 +607,61 @@
 
     let currentChoiceHandlers = [];
 
-    function renderScreen(sceneText, choices = [], customInputHtml = "", headerLabel = "") {
+    function renderTitleScreen() {
+      state.screen = "TITLE";
+      els.headerStatus.textContent = "タイトル画面";
+      els.titleScreen.classList.remove("hidden");
+      els.gameView.classList.add("hidden");
+
+      const introText = [
+        "ザ・ダークマイン",
+        "かつて炭鉱として栄えた「黒鉄の街」の廃坑を舞台としたテキストベース・ダンジョンRPG。",
+        "上部のボタンでBGMと読み上げのオンオフを切り替えられます。",
+        "次の操作：タイトルメニューから行動を選択してください。"
+      ].join("\n\n");
+
+      els.titleIntroBox.textContent = introText;
+      els.titleChoicesArea.innerHTML = "";
+      currentChoiceHandlers = [];
+
+      const hasSave = Boolean(localStorage.getItem(SAVE_KEY));
+      const choices = [
+        { label: "練習用ステージへ進む（1人プレイ・探索度10）", onSelect: startTutorial },
+        { label: "本編に進む（主人公作成から開始）", onSelect: startCharCreate },
+        {
+          label: "セーブデータから再開する",
+          disabled: !hasSave,
+          onSelect: loadGame
+        }
+      ];
+
+      choices.forEach((choice, idx) => {
+        const btn = document.createElement("button");
+        btn.type = "button";
+        const num = idx + 1;
+        btn.disabled = Boolean(choice.disabled);
+        btn.textContent = `${num}: ${choice.label}`;
+        btn.addEventListener("click", () => {
+          if (choice.disabled) return;
+          soundEngine.playTone(580, 0.06, "sine", 0.04);
+          choice.onSelect();
+        });
+        els.titleChoicesArea.appendChild(btn);
+        currentChoiceHandlers.push(choice);
+      });
+
+      const speechBundle = `${introText}\n選択肢：\n` + choices.map((c, i) => `${i + 1}、${c.label}`).join("。");
+      soundEngine.speak(speechBundle);
+    }
+
+    function renderScreen(sceneText, choices = [], customInputHtml = "", headerLabel = "", nextActionGuide = "選択エリアから行動を選択してください") {
+      els.titleScreen.classList.add("hidden");
+      els.gameView.classList.remove("hidden");
+
+      const fullSceneText = `${sceneText}\n\n次の操作：${nextActionGuide}。`;
+
       // 場面切り替えごとにログウィンドウを完全にリセット
-      els.logBox.textContent = sceneText;
+      els.logBox.textContent = fullSceneText;
       els.customInputArea.innerHTML = customInputHtml;
       els.choicesArea.innerHTML = "";
       currentChoiceHandlers = [];
@@ -600,12 +687,12 @@
         currentChoiceHandlers.push(choice);
       });
 
-      const speechBundle = `${sceneText}\n選択肢：\n` + choices.map((c, i) => `${i + 1}、${c.label}`).join("。");
+      const speechBundle = `${fullSceneText}\n選択肢：\n` + choices.map((c, i) => `${i + 1}、${c.label}`).join("。");
       soundEngine.speak(speechBundle);
     }
 
     function renderPartyAndSummary() {
-      if (state.screen === "TITLE" || state.screen === "CHAR_CREATE") {
+      if (state.screen === "CHAR_CREATE") {
         els.statusSummary.textContent = `所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote}`;
         els.partyArea.innerHTML = "";
         return;
@@ -613,7 +700,7 @@
 
       const locInfo =
         state.screen === "TUTORIAL"
-          ? `練習ステージ（黒鉄の街への道） 探索度 ${state.tutorialProgress} / 10`
+          ? `練習ステージ（黒鉄の街への道） 現在の探索度：${state.tutorialProgress}/10（残り${Math.max(0, 10 - state.tutorialProgress)}）`
           : `黒鉄の街・黒鉄大坑道 地下${state.floor}階（必要探索度 ${state.floor * 10}）／現在探索度 ${state.progress}`;
 
       els.statusSummary.textContent = `${locInfo} | 所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote}`;
@@ -667,25 +754,7 @@
     // 5. 各画面・ゲーム進行ロジック
     // =========================================================
     function showTitle() {
-      state.screen = "TITLE";
-      const hasSave = Boolean(localStorage.getItem(SAVE_KEY));
-      const text = [
-        "ザ・ダークマイン",
-        "かつて炭鉱として栄えた「黒鉄の街」の廃坑を舞台としたテキストベース・ダンジョンRPG。",
-        "上部のボタンでBGMと読み上げのオンオフを切り替えられます。"
-      ].join("\n\n");
-
-      const choices = [
-        { label: "練習用ステージへ進む（1人プレイ・探索度10）", onSelect: startTutorial },
-        { label: "本編に進む（主人公作成から開始）", onSelect: startCharCreate },
-        {
-          label: "セーブデータから再開する",
-          disabled: !hasSave,
-          onSelect: loadGame
-        }
-      ];
-
-      renderScreen(text, choices, "", "タイトル画面");
+      renderTitleScreen();
     }
 
     // --- 練習用ステージ ---
@@ -697,39 +766,41 @@
     }
 
     function renderTutorialStep(message) {
+      const remaining = Math.max(0, Number((10 - state.tutorialProgress).toFixed(1)));
       if (state.tutorialProgress >= 10) {
-        const clearText = `${message}\n\n探索度が10に到達した。眼下に黒鉄の街の灯りが見えてくる。練習ステージクリア。本編へ進もう。`;
+        const clearText = `${message}\n\n現在の探索度：10/10（残り0）。眼下に黒鉄の街の灯りが見えてくる。練習ステージクリア。本編へ進もう。`;
         renderScreen(
           clearText,
           [{ label: "本編へ進む（主人公作成）", onSelect: startCharCreate }],
           "",
-          "練習ステージ：クリア"
+          "練習ステージ：クリア",
+          "本編へ進むを選択してください"
         );
         return;
       }
 
-      const text = `${message}\n\n現在の練習探索度: ${state.tutorialProgress} / 10`;
+      const text = `${message}\n\n現在の探索度：${state.tutorialProgress}/10（残り${remaining}）`;
       renderScreen(
         text,
         [
           {
             label: "最短経路を進む（探索度+2）",
             onSelect: () => {
-              state.tutorialProgress = Math.min(10, state.tutorialProgress + 2);
+              state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 2).toFixed(1)));
               renderTutorialStep("近道を急ぎ、探索度が2上がった。");
             }
           },
           {
             label: "迂回して安全な経路を進む（探索度+1）",
             onSelect: () => {
-              state.tutorialProgress = Math.min(10, state.tutorialProgress + 1);
+              state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 1).toFixed(1)));
               renderTutorialStep("岩陰を迂回して進み、探索度が1上がった。");
             }
           },
           {
             label: "目印を残しながら進む（探索度+0.5）",
             onSelect: () => {
-              state.tutorialProgress = Math.min(10, state.tutorialProgress + 0.5);
+              state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 0.5).toFixed(1)));
               renderTutorialStep("目印をつけながら進み、探索度が0.5上がった。");
             }
           },
@@ -739,7 +810,8 @@
           }
         ],
         "",
-        "練習用ステージ"
+        "練習用ステージ",
+        "ルート選択またはスキップから行動を選択してください"
       );
     }
 
@@ -797,7 +869,8 @@
           }
         ],
         inputHtml,
-        "主人公作成"
+        "主人公作成",
+        "決定またはやり直しから行動を選択してください"
       );
     }
 
@@ -821,7 +894,8 @@
           { label: "セーブする", onSelect: saveGame }
         ],
         "",
-        "拠点：黒鉄の街"
+        "拠点：黒鉄の街",
+        "街の施設または出発から行動を選択してください"
       );
     }
 
@@ -872,7 +946,7 @@
         onSelect: () => showTown("黒鉄の街に戻った。")
       });
 
-      renderScreen(lines.join("\n"), choices, "", "冒険者ギルド");
+      renderScreen(lines.join("\n"), choices, "", "冒険者ギルド", "仲間の雇用または戻るから行動を選択してください");
     }
 
     function showShop() {
@@ -945,7 +1019,7 @@
         }
       ];
 
-      renderScreen(text, choices, "", "商店");
+      renderScreen(text, choices, "", "商店", "購入または戻るから行動を選択してください");
     }
 
     function showHospital() {
@@ -972,12 +1046,12 @@
             c.trait = nextTrait;
             changedMsg += ` 死線を越えた影響で、特性が「${prevTrait}」から「${nextTrait}」へ変化した。`;
           }
-          showHospital();
           renderScreen(
             changedMsg,
             [{ label: "病院メニューに戻る", onSelect: showHospital }],
             "",
-            "病院：治療完了"
+            "病院：治療完了",
+            "病院メニューに戻るを選択してください"
           );
         }
       }));
@@ -987,7 +1061,7 @@
         onSelect: () => showTown("黒鉄の街に戻った。")
       });
 
-      renderScreen(text, choices, "", "病院");
+      renderScreen(text, choices, "", "病院", "治療または戻るから行動を選択してください");
     }
 
     function saveGame() {
@@ -1015,7 +1089,7 @@
         items: { ...state.items },
         party: JSON.parse(JSON.stringify(state.party))
       };
-      renderExplore("黒鉄大坑道・地下1階に降り立った。必要探索度は10。");
+      renderExplore("黒鉄大坑道・地下1階に降り立った。");
     }
 
     function renderExplore(msg) {
@@ -1043,7 +1117,8 @@
         return;
       }
 
-      const text = `${msg}\n\n【${floorObj.name}】探索度 ${state.progress} / ${req}`;
+      const remaining = Math.max(0, Number((req - state.progress).toFixed(1)));
+      const text = `${msg}\n\n【${floorObj.name}】現在の探索度：${state.progress}/${req}（残り${remaining}）`;
 
       renderScreen(
         text,
@@ -1064,7 +1139,7 @@
             }
           },
           {
-            label: `キャンプを貼る（キャンプ資材1消費・HP50%回復）`,
+            label: "キャンプを貼る（キャンプ資材1消費・HP50%回復）",
             disabled: state.items.campKit <= 0,
             onSelect: useCamp
           },
@@ -1079,7 +1154,8 @@
           }
         ],
         "",
-        `探索中：${floorObj.name}`
+        `探索中：${floorObj.name}`,
+        "進行ルートまたは休息・帰還から行動を選択してください"
       );
     }
 
@@ -1196,7 +1272,7 @@
       };
       state.party.forEach((c) => {
         state.battle.charStates[c.id] = {
-          stance: "normal", // normal | aggressive | guard_counter | full_guard | shadow_clone
+          stance: "normal",
           critNext: false
         };
       });
@@ -1246,12 +1322,17 @@
             }
           ],
           "",
-          `戦闘：第${state.battle.turn}ターン（先制発見）`
+          `戦闘：第${state.battle.turn}ターン（先制発見）`,
+          "先制対応から行動を選択してください"
         );
         return;
       }
 
-      beginTurn(encounterType === "ambush_lose" ? "敵から奇襲を受けた！最初のターンは咄嗟の防御か回避のみ選択可能。" : "敵と遭遇した！");
+      beginTurn(
+        encounterType === "ambush_lose"
+          ? "敵から奇襲を受けた！最初のターンは咄嗟の防御か回避のみ選択可能。"
+          : "敵と遭遇した！"
+      );
     }
 
     function beginTurn(introMsg = "") {
@@ -1260,7 +1341,9 @@
 
       if (b.turn >= 10) {
         state.battle = null;
-        renderExplore(`${introMsg ? introMsg + "\n\n" : ""}戦闘が10ターンに達した。双方とも消耗し、相引きとなった。`);
+        renderExplore(
+          `${introMsg ? introMsg + "\n\n" : ""}戦闘が10ターンに達した。双方とも消耗し、相引きとなった。`
+        );
         return;
       }
 
@@ -1270,7 +1353,6 @@
         e.stunned = false;
       });
 
-      // ヒステリー特性判定（8%）
       state.party.forEach((p) => {
         if (p.hp > 0 && p.trait === "ヒステリー" && Math.random() < 0.08) {
           if (Math.random() < 0.5) {
@@ -1285,7 +1367,6 @@
         }
       });
 
-      // ターン開始時のSP回復・CD減少・毒ダメージ
       state.party.forEach((p) => {
         if (p.hp > 0) {
           p.sp = Math.min(100, p.sp + 15);
@@ -1477,7 +1558,13 @@
         ];
       }
 
-      renderScreen(text, choices, "", `戦闘：第${b.turn}ターン`);
+      renderScreen(
+        text,
+        choices,
+        "",
+        `戦闘：第${b.turn}ターン`,
+        `${actor.name}の戦闘行動を選択してください`
+      );
     }
 
     function useCharacterSkill(actor, eff, primaryEnemy) {
@@ -1516,7 +1603,7 @@
         });
       } else if (actor.jobKey === "evader") {
         b.charStates[actor.id].stance = "shadow_clone";
-        let hits = 3;
+        const hits = 3;
         let total = 0;
         for (let i = 0; i < hits; i++) {
           const target = b.enemies.find((e) => e.hp > 0);
@@ -1614,7 +1701,8 @@
             `${msg ? msg + "\n\n" : ""}奈落の深淵神・ルインを打ち倒した！黒鉄大坑道の異変は静まり、炭鉱事故の真相に光が差す。${rewardGold} Gを獲得。ザ・ダークマイン踏破おめでとうございます！`,
             [{ label: "タイトル画面へ戻る", onSelect: showTitle }],
             "",
-            "最深部クリア"
+            "最深部クリア",
+            "タイトル画面へ戻るを選択してください"
           );
           return true;
         }
@@ -1657,7 +1745,7 @@
           onSelect: showTitle
         });
 
-        renderScreen(text, choices, "", "ゲームオーバー");
+        renderScreen(text, choices, "", "ゲームオーバー", "再開またはタイトルへ戻るから行動を選択してください");
         return true;
       }
       return false;
