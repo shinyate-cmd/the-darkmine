@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>ザ・ダークマイン（BGM大幅改善版）</title>
+  <title>ザ・ダークマイン（戦闘BGM・エンカウントジングル追加版）</title>
   <style>
     :root {
       --bg: #0c0e14;
@@ -209,7 +209,7 @@
         <div id="headerStatus" class="status-strip">タイトル画面</div>
       </div>
       <div class="quick-toggles">
-        <button id="toggleBgmBtn" class="btn-small" type="button">BGM: OFF</button>
+        <button id="toggleBgmBtn" class="btn-small" type="button">BGM: ON</button>
         <button id="toggleVoiceBtn" class="btn-small" type="button">読み上げ: ON</button>
         <button id="repeatSpeechBtn" class="btn-small" type="button">再読み上げ</button>
       </div>
@@ -351,18 +351,18 @@
     const CANDIDATE_NAMES = ["レン", "ミオ", "ガルド", "セナ", "トビ", "リリア", "ダイン", "カリン"];
 
     // =========================================================
-    // 2. 音声（読み上げ・6種情景BGM・SE）エンジン
+    // 2. 音声（読み上げ・10種情景BGM・エンカウントジングル・SE）エンジン
     // =========================================================
     const soundEngine = (() => {
-      let bgmOn = false;
+      let bgmOn = true;
       let voiceOn = true;
       let currentBgmTheme = "title";
       let lastSpokenText = "";
       let audioCtx = null;
       let bgmTimer = null;
+      let bgmIntervalMs = 500;
       let stepCounter = 0;
 
-      // MIDIノート番号→周波数
       function midiToFreq(midi) {
         return 440 * Math.pow(2, (midi - 69) / 12);
       }
@@ -416,7 +416,7 @@
         osc.type = oscType;
         osc.frequency.setValueAtTime(midiToFreq(midi), now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.02);
+        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -424,19 +424,26 @@
         osc.stop(now + duration + 0.02);
       }
 
-      function triggerPercussion(type = "anvil", gainPeak = 0.025) {
+      function triggerPercussion(type = "anvil", gainPeak = 0.025, delay = 0) {
         if (!bgmOn) return;
         ensureAudio();
         if (!audioCtx) return;
-        const now = audioCtx.currentTime;
+        const now = audioCtx.currentTime + delay;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         if (type === "anvil") {
           osc.type = "square";
           osc.frequency.setValueAtTime(880, now);
           osc.frequency.exponentialRampToValueAtTime(420, now + 0.07);
+        } else if (type === "snare") {
+          osc.type = "sawtooth";
+          osc.frequency.setValueAtTime(220, now);
+          osc.frequency.exponentialRampToValueAtTime(75, now + 0.11);
+        } else if (type === "kick") {
+          osc.type = "sine";
+          osc.frequency.setValueAtTime(140, now);
+          osc.frequency.exponentialRampToValueAtTime(45, now + 0.13);
         } else {
-          // 病院の心拍・静かな脈動
           osc.type = "sine";
           osc.frequency.setValueAtTime(110, now);
           osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
@@ -465,55 +472,105 @@
         osc.stop(now + duration + 0.02);
       }
 
-      // タイトルBGM「ザ・ダークマイン」（約60秒＝0.5秒×120ステップの起承転結）
+      // エンカウントジングル（戦闘突入時に鳴らし、その直後に戦闘BGMへ移行）
+      function playEncounterJingle(battleMode, onComplete) {
+        if (!bgmOn) {
+          if (onComplete) onComplete();
+          return;
+        }
+        stopBgmLoop();
+        ensureAudio();
+
+        let totalMs = 950;
+        if (battleMode === "battle_ambush") {
+          // 待ち伏せ（先制）：鋭く軽快に上昇するファンファーレ風ジングル
+          const notes = [62, 66, 69, 74, 78];
+          notes.forEach((m, i) => {
+            triggerNote(m, 0.16, "triangle", 0.045, i * 0.13);
+            triggerNote(m - 12, 0.16, "sine", 0.03, i * 0.13);
+          });
+          totalMs = 850;
+        } else if (battleMode === "battle_surprised") {
+          // 奇襲（不意打ち）：不協和音と急降下で危機感を煽るジングル
+          const shock = [75, 69, 74, 68, 62, 56];
+          shock.forEach((m, i) => {
+            triggerNote(m, 0.15, "sawtooth", 0.042, i * 0.12);
+          });
+          triggerPercussion("snare", 0.04, 0.0);
+          triggerPercussion("snare", 0.04, 0.36);
+          totalMs = 900;
+        } else if (battleMode === "battle_boss") {
+          // 強敵・ボス戦：重厚な低音から威圧的に駆け上がるジングル
+          const bossJingle = [38, 44, 50, 56, 62, 68, 74];
+          bossJingle.forEach((m, i) => {
+            triggerNote(m, 0.22, "sawtooth", 0.045, i * 0.14);
+            triggerNote(m - 12, 0.22, "square", 0.025, i * 0.14);
+          });
+          triggerPercussion("kick", 0.05, 0.0);
+          triggerPercussion("kick", 0.05, 0.42);
+          triggerPercussion("snare", 0.05, 0.84);
+          totalMs = 1150;
+        } else {
+          // 通常戦闘：王道の3連打＋緊迫上昇ジングル
+          const normalJingle = [50, 50, 57, 62, 65, 69];
+          normalJingle.forEach((m, i) => {
+            triggerNote(m, 0.15, "sawtooth", 0.04, i * 0.12);
+          });
+          triggerPercussion("kick", 0.04, 0.0);
+          triggerPercussion("snare", 0.04, 0.36);
+          totalMs = 880;
+        }
+
+        setTimeout(() => {
+          if (onComplete) onComplete();
+        }, totalMs);
+      }
+
+      // タイトルBGM「ザ・ダークマイン」（約60秒の起承転結）
       function stepTitleEpic(s) {
-        const pos = s % 120; // 0..119 (60秒ループ)
+        const pos = s % 120;
         if (pos < 30) {
-          // 【起】0〜15秒：暗く深い廃坑の静寂と重厚な低音
-          if (pos % 6 === 0) triggerNote(38, 2.8, "sawtooth", 0.022); // D2
-          if (pos % 3 === 0) triggerNote(50, 1.2, "sine", 0.03); // D3
-          const起Mel = [62, 65, 69, 65, 62, 60];
-          triggerNote(起Mel[pos % 起Mel.length], 0.45, "triangle", 0.024);
+          if (pos % 6 === 0) triggerNote(38, 2.8, "sawtooth", 0.022);
+          if (pos % 3 === 0) triggerNote(50, 1.2, "sine", 0.03);
+          const introMel = [62, 65, 69, 65, 62, 60];
+          triggerNote(introMel[pos % introMel.length], 0.45, "triangle", 0.024);
         } else if (pos < 60) {
-          // 【承】15〜30秒：5度進行と刻みリズムで坑道の異変と出陣
           if (pos % 4 === 0) triggerNote(38, 1.8, "sawtooth", 0.026);
-          if (pos % 4 === 2) triggerNote(45, 1.8, "sawtooth", 0.024); // A2
-          const承Mel = [62, 69, 72, 69, 65, 69, 67, 65];
-          triggerNote(承Mel[pos % 承Mel.length], 0.35, "sawtooth", 0.022);
+          if (pos % 4 === 2) triggerNote(45, 1.8, "sawtooth", 0.024);
+          const riseMel = [62, 69, 72, 69, 65, 69, 67, 65];
+          triggerNote(riseMel[pos % riseMel.length], 0.35, "sawtooth", 0.022);
           if (pos % 2 === 1) triggerNote(50, 0.18, "triangle", 0.02);
         } else if (pos < 90) {
-          // 【転】30〜45秒：深淵へ挑む高揚感とドラマチックなクライマックス
-          const転Bass = [41, 41, 43, 43, 45, 45, 48, 45]; // F2, G2, A2, C3
-          const bNote = 転Bass[Math.floor(pos / 4) % 転Bass.length];
+          const climaxBass = [41, 41, 43, 43, 45, 45, 48, 45];
+          const bNote = climaxBass[Math.floor(pos / 4) % climaxBass.length];
           triggerNote(bNote, 1.4, "sawtooth", 0.03);
-          const転Lead = [74, 77, 81, 79, 77, 74, 72, 74];
-          triggerNote(転Lead[pos % 転Lead.length], 0.4, "triangle", 0.032);
-          triggerNote(転Lead[pos % 転Lead.length] - 12, 0.4, "sine", 0.02);
+          const climaxLead = [74, 77, 81, 79, 77, 74, 72, 74];
+          triggerNote(climaxLead[pos % climaxLead.length], 0.4, "triangle", 0.032);
+          triggerNote(climaxLead[pos % climaxLead.length] - 12, 0.4, "sine", 0.02);
         } else {
-          // 【結】45〜60秒：静まり返る余韻と残響
           if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.028);
           if (pos % 6 === 0) triggerNote(62, 2.2, "triangle", 0.02);
           if (pos === 116) triggerNote(50, 1.8, "sine", 0.022);
         }
       }
 
-      // 練習用ステージBGM：チュートリアルでありながら物語の序章を感じさせる楽曲
+      // 練習用ステージBGM
       function stepTutorial(s) {
-        const arp = [57, 60, 64, 67, 64, 60]; // Am7系
+        const arp = [57, 60, 64, 67, 64, 60];
         const mel = [69, 0, 67, 64, 60, 0, 62, 64];
-        if (s % 4 === 0) triggerNote(45, 1.6, "sine", 0.028); // A2
+        if (s % 4 === 0) triggerNote(45, 1.6, "sine", 0.028);
         triggerNote(arp[s % arp.length], 0.35, "triangle", 0.022);
         const m = mel[s % mel.length];
         if (m > 0) triggerNote(m, 0.45, "sine", 0.028);
       }
 
-      // 黒鉄の街BGM：安息の地・傭兵たちの癒しの場
+      // 黒鉄の街BGM
       function stepTown(s) {
         const chords = [
-          [50, 57, 62, 66], // Dmaj7風
-          [45, 52, 57, 60], // Am7風
-          [48, 55, 60, 64], // Cmaj7風
-          [43, 50, 55, 59]  // G風
+          [50, 57, 62, 66],
+          [45, 52, 57, 60],
+          [48, 55, 60, 64],
+          [43, 50, 55, 59]
         ];
         const bar = Math.floor(s / 8) % chords.length;
         const beat = s % 8;
@@ -523,7 +580,7 @@
         if (beat === 2 || beat === 6) triggerNote(ch[2] + 12, 0.6, "triangle", 0.018);
       }
 
-      // 冒険者ギルドBGM：活気あふれる酒場のイメージ
+      // 冒険者ギルドBGM
       function stepGuild(s) {
         const bassLine = [50, 0, 57, 50, 55, 0, 57, 59];
         const pubLead = [74, 77, 79, 81, 79, 77, 74, 72, 74, 77, 79, 74, 72, 69, 71, 72];
@@ -534,7 +591,7 @@
         if (s % 2 === 1) triggerNote(62, 0.16, "triangle", 0.016);
       }
 
-      // 商店BGM：ドワーフの店主が構える道具屋・槌音と温かみ
+      // 商店BGM
       function stepShop(s) {
         const dwarfBass = [48, 55, 52, 55];
         const dwarfMel = [60, 64, 67, 64, 65, 62, 60, 55];
@@ -543,21 +600,74 @@
         if (s % 4 === 2) triggerPercussion("anvil", 0.022);
       }
 
-      // 病院BGM：悲壮感が漂いながらも懸命に看護する医師・看護師たち
+      // 病院BGM
       function stepHospital(s) {
         const mournChords = [
-          [45, 52, 55, 60], // Am
-          [43, 50, 53, 59], // G/B系
-          [41, 48, 52, 57], // F
-          [40, 47, 52, 55]  // Em
+          [45, 52, 55, 60],
+          [43, 50, 53, 59],
+          [41, 48, 52, 57],
+          [40, 47, 52, 55]
         ];
         const bar = Math.floor(s / 8) % mournChords.length;
         const beat = s % 8;
         const ch = mournChords[bar];
         if (beat === 0) triggerNote(ch[0], 2.6, "sine", 0.026);
         if (beat === 0 || beat === 4) triggerNote(ch[3], 1.2, "triangle", 0.02);
-        // 絶えず寄り添う小さな鼓動・看護のリズム
         if (beat === 2 || beat === 6) triggerPercussion("pulse", 0.018);
+      }
+
+      // 戦闘BGM①：待ち伏せ（先制優位の軽快・疾走ビート）
+      function stepBattleAmbush(s) {
+        const bass = [45, 45, 52, 45, 48, 48, 55, 52];
+        const lead = [69, 72, 76, 74, 72, 76, 79, 76, 74, 72, 71, 72, 74, 76, 72, 69];
+        triggerNote(bass[s % bass.length], 0.22, "triangle", 0.032);
+        triggerNote(lead[s % lead.length], 0.2, "square", 0.02);
+        if (s % 2 === 0) triggerPercussion("kick", 0.028);
+        else triggerPercussion("snare", 0.02);
+      }
+
+      // 戦闘BGM②：奇襲（不安定な7拍子風ループと危機感の高音パルス）
+      function stepBattleSurprised(s) {
+        const irregularBass = [38, 44, 38, 45, 38, 44, 43];
+        const panicLead = [74, 75, 74, 68, 74, 77, 75, 71, 69, 74, 75, 68, 69, 65];
+        triggerNote(irregularBass[s % irregularBass.length], 0.22, "sawtooth", 0.034);
+        triggerNote(panicLead[s % panicLead.length], 0.18, "sawtooth", 0.024);
+        if (s % 3 === 0) triggerPercussion("snare", 0.032);
+        if (s % 7 === 0 || s % 7 === 3) triggerPercussion("kick", 0.034);
+      }
+
+      // 戦闘BGM③：通常戦闘（王道の緊張感あるリズムと旋律）
+      function stepBattleNormal(s) {
+        const bass = [40, 40, 47, 40, 43, 43, 45, 47];
+        const lead = [64, 67, 71, 72, 71, 67, 64, 62, 64, 67, 74, 72, 71, 69, 67, 66];
+        triggerNote(bass[s % bass.length], 0.24, "sawtooth", 0.03);
+        triggerNote(lead[s % lead.length], 0.22, "triangle", 0.028);
+        if (s % 4 === 0 || s % 4 === 2) triggerPercussion("kick", 0.03);
+        if (s % 4 === 1 || s % 4 === 3) triggerPercussion("snare", 0.024);
+      }
+
+      // 戦闘BGM④：強敵・ボス戦（重厚な低音リフと壮絶なクライマックス旋律）
+      function stepBattleBoss(s) {
+        const bossBass = [38, 38, 38, 44, 38, 38, 45, 41];
+        const bossLead = [
+          62, 65, 69, 74, 73, 74, 77, 74,
+          69, 68, 69, 72, 70, 69, 65, 64,
+          62, 69, 74, 77, 81, 79, 77, 76,
+          74, 73, 74, 69, 65, 64, 62, 57
+        ];
+        const b = bossBass[s % bossBass.length];
+        triggerNote(b, 0.25, "sawtooth", 0.036);
+        triggerNote(b - 12, 0.25, "square", 0.024);
+        const l = bossLead[s % bossLead.length];
+        triggerNote(l, 0.23, "sawtooth", 0.028);
+        triggerNote(l - 12, 0.23, "triangle", 0.02);
+        if (s % 2 === 0) triggerPercussion("kick", 0.036);
+        if (s % 4 === 2) triggerPercussion("snare", 0.032);
+      }
+
+      function getIntervalForTheme(themeName) {
+        if (themeName.startsWith("battle_")) return 260;
+        return 500;
       }
 
       function tickBgm() {
@@ -581,6 +691,18 @@
           case "hospital":
             stepHospital(stepCounter);
             break;
+          case "battle_ambush":
+            stepBattleAmbush(stepCounter);
+            break;
+          case "battle_surprised":
+            stepBattleSurprised(stepCounter);
+            break;
+          case "battle_normal":
+            stepBattleNormal(stepCounter);
+            break;
+          case "battle_boss":
+            stepBattleBoss(stepCounter);
+            break;
           default:
             stepTitleEpic(stepCounter);
             break;
@@ -590,8 +712,9 @@
 
       function startBgmLoop() {
         stopBgmLoop();
+        bgmIntervalMs = getIntervalForTheme(currentBgmTheme);
         tickBgm();
-        bgmTimer = setInterval(tickBgm, 500);
+        bgmTimer = setInterval(tickBgm, bgmIntervalMs);
       }
 
       function stopBgmLoop() {
@@ -601,13 +724,19 @@
         }
       }
 
-      function setTheme(themeName) {
-        if (currentBgmTheme !== themeName) {
-          currentBgmTheme = themeName;
-          stepCounter = 0;
-          if (bgmOn) {
-            startBgmLoop();
-          }
+      function setTheme(themeName, withEncounterJingle = false) {
+        currentBgmTheme = themeName;
+        stepCounter = 0;
+        if (!bgmOn) return;
+
+        if (withEncounterJingle && themeName.startsWith("battle_")) {
+          playEncounterJingle(themeName, () => {
+            if (bgmOn && currentBgmTheme === themeName) {
+              startBgmLoop();
+            }
+          });
+        } else {
+          startBgmLoop();
         }
       }
 
@@ -624,6 +753,13 @@
         }
       }
 
+      function unlockAndStartIfNeeded() {
+        ensureAudio();
+        if (bgmOn && !bgmTimer) {
+          startBgmLoop();
+        }
+      }
+
       return {
         speak,
         repeatLast,
@@ -631,6 +767,7 @@
         setTheme,
         setBgm,
         setVoice,
+        unlockAndStartIfNeeded,
         getBgm: () => bgmOn,
         getVoice: () => voiceOn
       };
@@ -639,7 +776,7 @@
     // =========================================================
     // 3. ゲーム状態管理
     // =========================================================
-    const SAVE_KEY = "the_dark_mine_save_v3";
+    const SAVE_KEY = "the_dark_mine_save_v5";
 
     let state = {
       screen: "TITLE",
@@ -813,7 +950,7 @@
       const introText = [
         "ザ・ダークマイン",
         "かつて炭鉱として栄えた「黒鉄の街」の廃坑を舞台としたテキストベース・ダンジョンRPG。",
-        "上部のボタンでBGMと読み上げのオンオフを切り替えられます。",
+        "BGMはデフォルトでオンになっています。画面をクリックまたはキー操作をすると再生が始まります。",
         "次の操作：タイトルメニューから行動を選択してください。"
       ].join("\n\n");
 
@@ -919,7 +1056,12 @@
       });
     }
 
+    window.addEventListener("pointerdown", () => {
+      soundEngine.unlockAndStartIfNeeded();
+    });
+
     window.addEventListener("keydown", (e) => {
+      soundEngine.unlockAndStartIfNeeded();
       if (document.activeElement && document.activeElement.tagName === "INPUT") return;
       if (e.key >= "1" && e.key <= "9") {
         const index = Number(e.key) - 1;
@@ -933,16 +1075,19 @@
     });
 
     els.toggleBgmBtn.addEventListener("click", () => {
-      soundEngine.setBgm(!soundEngine.getBgm());
-      els.toggleBgmBtn.textContent = `BGM: ${soundEngine.getBgm() ? "ON" : "OFF"}`;
+      const next = !soundEngine.getBgm();
+      soundEngine.setBgm(next);
+      els.toggleBgmBtn.textContent = `BGM: ${next ? "ON" : "OFF"}`;
     });
 
     els.toggleVoiceBtn.addEventListener("click", () => {
-      soundEngine.setVoice(!soundEngine.getVoice());
-      els.toggleVoiceBtn.textContent = `読み上げ: ${soundEngine.getVoice() ? "ON" : "OFF"}`;
+      const next = !soundEngine.getVoice();
+      soundEngine.setVoice(next);
+      els.toggleVoiceBtn.textContent = `読み上げ: ${next ? "ON" : "OFF"}`;
     });
 
     els.repeatSpeechBtn.addEventListener("click", () => {
+      soundEngine.unlockAndStartIfNeeded();
       soundEngine.repeatLast();
     });
 
@@ -953,7 +1098,6 @@
       renderTitleScreen();
     }
 
-    // --- 練習用ステージ ---
     function startTutorial() {
       state.screen = "TUTORIAL";
       soundEngine.setTheme("tutorial");
@@ -1013,7 +1157,6 @@
       );
     }
 
-    // --- 主人公作成 ---
     function startCharCreate() {
       state.screen = "CHAR_CREATE";
       soundEngine.setTheme("tutorial");
@@ -1073,7 +1216,6 @@
       );
     }
 
-    // --- 拠点：黒鉄の街 ---
     function showTown(msg = "黒鉄の街にいる。") {
       state.screen = "TOWN";
       soundEngine.setTheme("town");
@@ -1281,7 +1423,6 @@
       showTown("セーブデータから再開した。");
     }
 
-    // --- ダンジョン探索 ---
     function startDungeon() {
       state.screen = "EXPLORE";
       soundEngine.setTheme("tutorial");
@@ -1459,7 +1600,6 @@
       renderExplore(`1階層上へ戻り、${FLOORS[state.floor - 1].name}に到達した。`);
     }
 
-    // --- 遭遇・戦闘システム ---
     function spawnEnemies(floor, forceBoss) {
       if (forceBoss) {
         const bossTpl = ENEMY_TEMPLATES.find((e) => e.isBoss);
@@ -1518,14 +1658,32 @@
       return { dmg, extraLog };
     }
 
+    function determineBattleBgmTheme(encounterType, forceBoss, enemies) {
+      const hasStrongEnemy =
+        forceBoss ||
+        enemies.some(
+          (e) =>
+            e.isBoss ||
+            e.maxHp >= 190 ||
+            ["ドラゴン系", "堕天使系", "邪神系"].includes(e.category)
+        );
+      if (hasStrongEnemy) return "battle_boss";
+      if (encounterType === "ambush_win") return "battle_ambush";
+      if (encounterType === "ambush_lose") return "battle_surprised";
+      return "battle_normal";
+    }
+
     function startBattle(encounterType, forceBoss = false) {
       state.screen = "BATTLE";
-      soundEngine.setTheme("title");
       const enemies = spawnEnemies(state.floor, forceBoss);
+      const battleTheme = determineBattleBgmTheme(encounterType, forceBoss, enemies);
+      soundEngine.setTheme(battleTheme, true);
+
       state.battle = {
         turn: 1,
         encounterType,
         forceBoss,
+        battleTheme,
         enemies,
         actorIndex: 0,
         allyStunned: false,
