@@ -228,6 +228,7 @@
       <!-- タイトル画面でのみ上部に表示する音声設定 -->
       <div id="titleAudioToggles" class="quick-toggles">
         <button id="toggleBgmBtnTitle" class="btn-small" type="button">BGM: ON</button>
+        <button id="bgmVolumeBtnTitle" class="btn-small" type="button">BGM音量: 小</button>
         <button id="toggleVoiceBtnTitle" class="btn-small" type="button">読み上げ: ON</button>
         <button id="repeatSpeechBtnTitle" class="btn-small" type="button">再読み上げ</button>
       </div>
@@ -264,6 +265,7 @@
         <span class="help-note">音声・BGM設定</span>
         <div class="quick-toggles">
           <button id="toggleBgmBtnGame" class="btn-small" type="button">BGM: ON</button>
+          <button id="bgmVolumeBtnGame" class="btn-small" type="button">BGM音量: 小</button>
           <button id="toggleVoiceBtnGame" class="btn-small" type="button">読み上げ: ON</button>
           <button id="repeatSpeechBtnGame" class="btn-small" type="button">再読み上げ</button>
         </div>
@@ -392,10 +394,17 @@
     ];
 
     // =========================================================
-    // 2. 音声（読み上げ・10種情景BGM・ジングル・ファンファーレ・レクイエム）エンジン
+    // 2. 音声（バイオリン音色・音量小/中/大・サウンドテスト・BGM・ジングル）エンジン
     // =========================================================
     const soundEngine = (() => {
+      const VOLUME_LEVELS = [
+        { key: "small", label: "小", scale: 0.45 },
+        { key: "medium", label: "中", scale: 0.85 },
+        { key: "large", label: "大", scale: 1.35 }
+      ];
+
       let bgmOn = true;
+      let volumeIndex = 0; // 初期設定：小
       let voiceOn = true;
       let currentBgmTheme = "title";
       let lastSpokenText = "";
@@ -403,6 +412,19 @@
       let bgmTimer = null;
       let bgmIntervalMs = 500;
       let stepCounter = 0;
+
+      function getVolumeScale() {
+        return VOLUME_LEVELS[volumeIndex].scale;
+      }
+
+      function getVolumeLabel() {
+        return VOLUME_LEVELS[volumeIndex].label;
+      }
+
+      function cycleVolume() {
+        volumeIndex = (volumeIndex + 1) % VOLUME_LEVELS.length;
+        return getVolumeLabel();
+      }
 
       function midiToFreq(midi) {
         return 440 * Math.pow(2, (midi - 69) / 12);
@@ -451,13 +473,14 @@
         if (!bgmOn) return;
         ensureAudio();
         if (!audioCtx || !midi) return;
+        const scaledGain = Math.min(0.28, gainPeak * getVolumeScale());
         const now = audioCtx.currentTime + delay;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = oscType;
         osc.frequency.setValueAtTime(midiToFreq(midi), now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(gainPeak, now + 0.015);
+        gain.gain.linearRampToValueAtTime(scaledGain, now + 0.015);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -465,10 +488,74 @@
         osc.stop(now + duration + 0.02);
       }
 
+      // 伸びのあるバイオリン音色（弓のアタック・ビブラート・倍音共鳴フィルター）
+      function triggerViolinNote(midi, duration = 0.85, gainPeak = 0.042, delay = 0) {
+        if (!bgmOn) return;
+        ensureAudio();
+        if (!audioCtx || !midi) return;
+        const scaledGain = Math.min(0.32, gainPeak * getVolumeScale());
+        const now = audioCtx.currentTime + delay;
+        const baseFreq = midiToFreq(midi);
+
+        const oscMain = audioCtx.createOscillator();
+        const oscHarm = audioCtx.createOscillator();
+        const filter = audioCtx.createBiquadFilter();
+        const vibOsc = audioCtx.createOscillator();
+        const vibGain = audioCtx.createGain();
+        const gain = audioCtx.createGain();
+
+        oscMain.type = "sawtooth";
+        oscHarm.type = "triangle";
+        oscMain.frequency.setValueAtTime(baseFreq, now);
+        oscHarm.frequency.setValueAtTime(baseFreq * 2, now);
+
+        // 弓鳴りらしいビブラート（5.2Hz、遅れて深まる）
+        vibOsc.type = "sine";
+        vibOsc.frequency.setValueAtTime(5.2, now);
+        vibGain.gain.setValueAtTime(0.0001, now);
+        vibGain.gain.linearRampToValueAtTime(baseFreq * 0.012, now + Math.min(0.35, duration * 0.45));
+        vibOsc.connect(vibGain);
+        vibGain.connect(oscMain.frequency);
+        vibGain.connect(oscHarm.frequency);
+
+        // 弦楽器の共鳴を演出するローパス＋レゾナンス
+        filter.type = "lowpass";
+        filter.Q.setValueAtTime(2.6, now);
+        filter.frequency.setValueAtTime(baseFreq * 1.8, now);
+        filter.frequency.linearRampToValueAtTime(baseFreq * 4.2, now + Math.min(0.28, duration * 0.35));
+        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.6, now + duration);
+
+        // 伸びのある弓のアタックと余韻
+        const attackTime = Math.min(0.18, duration * 0.25);
+        gain.gain.setValueAtTime(0.0001, now);
+        gain.gain.linearRampToValueAtTime(scaledGain, now + attackTime);
+        gain.gain.setValueAtTime(scaledGain * 0.88, now + Math.max(attackTime + 0.02, duration * 0.72));
+        gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+        const harmGain = audioCtx.createGain();
+        harmGain.gain.setValueAtTime(0.25, now);
+
+        oscMain.connect(filter);
+        oscHarm.connect(harmGain);
+        harmGain.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+
+        oscMain.start(now);
+        oscHarm.start(now);
+        vibOsc.start(now);
+
+        const stopAt = now + duration + 0.04;
+        oscMain.stop(stopAt);
+        oscHarm.stop(stopAt);
+        vibOsc.stop(stopAt);
+      }
+
       function triggerPercussion(type = "anvil", gainPeak = 0.025, delay = 0) {
         if (!bgmOn) return;
         ensureAudio();
         if (!audioCtx) return;
+        const scaledGain = Math.min(0.25, gainPeak * getVolumeScale());
         const now = audioCtx.currentTime + delay;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
@@ -489,7 +576,7 @@
           osc.frequency.setValueAtTime(110, now);
           osc.frequency.exponentialRampToValueAtTime(55, now + 0.14);
         }
-        gain.gain.setValueAtTime(gainPeak, now);
+        gain.gain.setValueAtTime(scaledGain, now);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + 0.15);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -500,12 +587,13 @@
       function playTone(freq = 440, duration = 0.08, type = "sine", gainVal = 0.05) {
         ensureAudio();
         if (!audioCtx) return;
+        const scaledGain = Math.min(0.25, gainVal * Math.max(0.6, getVolumeScale()));
         const now = audioCtx.currentTime;
         const osc = audioCtx.createOscillator();
         const gain = audioCtx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(gainVal, now);
+        gain.gain.setValueAtTime(scaledGain, now);
         gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -632,31 +720,67 @@
         });
       }
 
-      // タイトルBGM「ザ・ダークマイン」（約60秒の起承転結）
+      // タイトルBGM「ザ・ダークマイン」（伸びのあるバイオリンサビ入りドラマチック構成）
       function stepTitleEpic(s) {
-        const pos = s % 120;
-        if (pos < 30) {
-          if (pos % 6 === 0) triggerNote(38, 2.8, "sawtooth", 0.022);
-          if (pos % 3 === 0) triggerNote(50, 1.2, "sine", 0.03);
+        const pos = s % 128;
+        if (pos < 28) {
+          // 導入：重厚な低音と静かな導入旋律＋控えめなバイオリン
+          if (pos % 7 === 0) triggerNote(38, 3.2, "sawtooth", 0.022);
+          if (pos % 4 === 0) triggerNote(50, 1.4, "sine", 0.028);
           const introMel = [62, 65, 69, 65, 62, 60];
-          triggerNote(introMel[pos % introMel.length], 0.45, "triangle", 0.024);
-        } else if (pos < 60) {
+          triggerNote(introMel[pos % introMel.length], 0.45, "triangle", 0.022);
+          if (pos % 7 === 0) triggerViolinNote(74, 1.8, 0.028);
+        } else if (pos < 56) {
+          // 展開：高まる緊張感とバイオリンの予兆フレーズ
           if (pos % 4 === 0) triggerNote(38, 1.8, "sawtooth", 0.026);
           if (pos % 4 === 2) triggerNote(45, 1.8, "sawtooth", 0.024);
           const riseMel = [62, 69, 72, 69, 65, 69, 67, 65];
-          triggerNote(riseMel[pos % riseMel.length], 0.35, "sawtooth", 0.022);
-          if (pos % 2 === 1) triggerNote(50, 0.18, "triangle", 0.02);
-        } else if (pos < 90) {
-          const climaxBass = [41, 41, 43, 43, 45, 45, 48, 45];
-          const bNote = climaxBass[Math.floor(pos / 4) % climaxBass.length];
-          triggerNote(bNote, 1.4, "sawtooth", 0.03);
-          const climaxLead = [74, 77, 81, 79, 77, 74, 72, 74];
-          triggerNote(climaxLead[pos % climaxLead.length], 0.4, "triangle", 0.032);
-          triggerNote(climaxLead[pos % climaxLead.length] - 12, 0.4, "sine", 0.02);
+          triggerNote(riseMel[pos % riseMel.length], 0.35, "sawtooth", 0.02);
+          if (pos % 4 === 0) triggerViolinNote(77, 1.4, 0.034);
+          if (pos % 4 === 2) triggerViolinNote(76, 1.4, 0.034);
+        } else if (pos < 104) {
+          // ドラマチックなバイオリン・サビ（伸びやかなロングトーンと感情的な旋律）
+          const chorusBass = [41, 43, 45, 48, 41, 43, 45, 38];
+          const barIndex = Math.floor((pos - 56) / 6) % chorusBass.length;
+          const stepInBar = (pos - 56) % 6;
+          if (stepInBar === 0) {
+            triggerNote(chorusBass[barIndex], 2.6, "sawtooth", 0.032);
+            triggerNote(chorusBass[barIndex] + 12, 2.2, "sine", 0.024);
+          }
+
+          // バイオリンのドラマチックなサビ旋律（4拍〜6拍単位で伸びやかに歌う）
+          const violinChorus = [
+            { step: 0, midi: 81, dur: 1.65, gain: 0.048 }, // ラ（高音で伸びる）
+            { step: 3, midi: 84, dur: 1.35, gain: 0.046 }, // ド
+            { step: 6, midi: 86, dur: 1.9,  gain: 0.052 }, // レ（頂点のロングトーン）
+            { step: 10, midi: 84, dur: 1.1, gain: 0.044 }, // ド
+            { step: 12, midi: 81, dur: 1.5, gain: 0.048 }, // ラ
+            { step: 15, midi: 79, dur: 1.4, gain: 0.045 }, // ソ
+            { step: 18, midi: 77, dur: 1.8, gain: 0.048 }, // ファ（切なく伸びる）
+            { step: 22, midi: 79, dur: 1.3, gain: 0.045 }, // ソ
+            { step: 24, midi: 81, dur: 1.7, gain: 0.050 }, // ラ
+            { step: 28, midi: 84, dur: 1.4, gain: 0.048 }, // ド
+            { step: 31, midi: 88, dur: 2.1, gain: 0.054 }, // ミ（最高潮のロングトーン）
+            { step: 35, midi: 86, dur: 1.3, gain: 0.048 }, // レ
+            { step: 37, midi: 84, dur: 1.4, gain: 0.046 }, // ド
+            { step: 40, midi: 81, dur: 1.6, gain: 0.048 }, // ラ
+            { step: 44, midi: 77, dur: 1.9, gain: 0.046 }  // ファ
+          ];
+          const cPos = (pos - 56) % 48;
+          const vHit = violinChorus.find((v) => v.step === cPos);
+          if (vHit) {
+            triggerViolinNote(vHit.midi, vHit.dur, vHit.gain);
+          }
+
+          // アルペジオと低音刻みでサビの推進力を支える
+          const arpNotes = [69, 72, 76, 72];
+          triggerNote(arpNotes[pos % arpNotes.length], 0.35, "triangle", 0.02);
         } else {
-          if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.028);
-          if (pos % 6 === 0) triggerNote(62, 2.2, "triangle", 0.02);
-          if (pos === 116) triggerNote(50, 1.8, "sine", 0.022);
+          // 終結：バイオリンの余韻を残して静かに落ち着く
+          if (pos === 104) triggerViolinNote(74, 2.4, 0.042);
+          if (pos === 112) triggerViolinNote(69, 2.6, 0.036);
+          if (pos === 120) triggerViolinNote(62, 3.2, 0.032);
+          if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.026);
         }
       }
 
@@ -773,6 +897,7 @@
 
       function getIntervalForTheme(themeName) {
         if (themeName.startsWith("battle_")) return 260;
+        if (themeName === "title") return 420;
         return 500;
       }
 
@@ -871,21 +996,25 @@
         speak,
         repeatLast,
         playTone,
+        playEncounterJingle,
         playVictoryFanfare,
         playRequiem,
         setTheme,
         setBgm,
         setVoice,
+        cycleVolume,
+        getVolumeLabel,
         unlockAndStartIfNeeded,
         getBgm: () => bgmOn,
-        getVoice: () => voiceOn
+        getVoice: () => voiceOn,
+        getCurrentTheme: () => currentBgmTheme
       };
     })();
 
     // =========================================================
     // 3. ゲーム状態管理
     // =========================================================
-    const SAVE_KEY = "the_dark_mine_save_v6";
+    const SAVE_KEY = "the_dark_mine_save_v7";
 
     let state = {
       screen: "TITLE",
@@ -899,7 +1028,6 @@
       guildPool: [],
       draftChar: null,
       tutorialProgress: 0,
-      // progress は全階層通算到達度（1F: 0〜10, 2F: 10〜20, 3F: 20〜30 ...）
       floor: 1,
       progress: 0,
       hasMarker: false,
@@ -945,7 +1073,6 @@
       };
     }
 
-    // 番号なしで重複しないNPC候補を生成
     function generateGuildPool() {
       const keys = Object.keys(JOBS);
       const existingNames = new Set(state.party.map((p) => p.name));
@@ -1049,9 +1176,11 @@
       customInputArea: document.getElementById("customInputArea"),
       choicesArea: document.getElementById("choicesArea"),
       toggleBgmBtnTitle: document.getElementById("toggleBgmBtnTitle"),
+      bgmVolumeBtnTitle: document.getElementById("bgmVolumeBtnTitle"),
       toggleVoiceBtnTitle: document.getElementById("toggleVoiceBtnTitle"),
       repeatSpeechBtnTitle: document.getElementById("repeatSpeechBtnTitle"),
       toggleBgmBtnGame: document.getElementById("toggleBgmBtnGame"),
+      bgmVolumeBtnGame: document.getElementById("bgmVolumeBtnGame"),
       toggleVoiceBtnGame: document.getElementById("toggleVoiceBtnGame"),
       repeatSpeechBtnGame: document.getElementById("repeatSpeechBtnGame")
     };
@@ -1060,9 +1189,12 @@
 
     function syncAudioButtonLabels() {
       const bgmLabel = `BGM: ${soundEngine.getBgm() ? "ON" : "OFF"}`;
+      const volLabel = `BGM音量: ${soundEngine.getVolumeLabel()}`;
       const voiceLabel = `読み上げ: ${soundEngine.getVoice() ? "ON" : "OFF"}`;
       els.toggleBgmBtnTitle.textContent = bgmLabel;
+      els.bgmVolumeBtnTitle.textContent = volLabel;
       els.toggleBgmBtnGame.textContent = bgmLabel;
+      els.bgmVolumeBtnGame.textContent = volLabel;
       els.toggleVoiceBtnTitle.textContent = voiceLabel;
       els.toggleVoiceBtnGame.textContent = voiceLabel;
     }
@@ -1079,7 +1211,7 @@
       const introText = [
         "ザ・ダークマイン",
         "かつて炭鉱として栄えた「黒鉄の街」の廃坑を舞台としたテキストベース・ダンジョンRPG。",
-        "BGMはデフォルトでオンになっています。画面をクリックまたはキー操作をすると再生が始まります。",
+        `BGMはデフォルトでオン、音量は「${soundEngine.getVolumeLabel()}」に設定されています。タイトル曲にはバイオリンのサビ旋律が流れます。`,
         "次の操作：タイトルメニューから行動を選択してください。"
       ].join("\n\n");
 
@@ -1095,7 +1227,8 @@
           label: "セーブデータから再開する",
           disabled: !hasSave,
           onSelect: loadGame
-        }
+        },
+        { label: "サウンドテスト（BGM・ジングル・効果音の試聴）", onSelect: () => showSoundTest("現在、タイトルBGM（バイオリンサビ入り）を再生中。") }
       ];
 
       choices.forEach((choice, idx) => {
@@ -1117,6 +1250,50 @@
       soundEngine.speak(speechBundle);
     }
 
+    function showSoundTest(statusMsg = "サウンドテスト中。") {
+      state.screen = "SOUND_TEST";
+      const testItems = [
+        { label: "BGM：タイトル（バイオリンサビ入り）", action: () => soundEngine.setTheme("title", false) },
+        { label: "BGM：探索・練習ステージ", action: () => soundEngine.setTheme("tutorial", false) },
+        { label: "BGM：黒鉄の街", action: () => soundEngine.setTheme("town", false) },
+        { label: "BGM：冒険者ギルド", action: () => soundEngine.setTheme("guild", false) },
+        { label: "BGM：商店", action: () => soundEngine.setTheme("shop", false) },
+        { label: "BGM：病院", action: () => soundEngine.setTheme("hospital", false) },
+        { label: "戦闘BGM：待ち伏せ", action: () => soundEngine.setTheme("battle_ambush", false) },
+        { label: "戦闘BGM：奇襲", action: () => soundEngine.setTheme("battle_surprised", false) },
+        { label: "戦闘BGM：通常戦闘", action: () => soundEngine.setTheme("battle_normal", false) },
+        { label: "戦闘BGM：強敵・ボス戦", action: () => soundEngine.setTheme("battle_boss", false) },
+        { label: "ジングル：待ち伏せ→待ち伏せBGM", action: () => soundEngine.setTheme("battle_ambush", true) },
+        { label: "ジングル：奇襲→奇襲BGM", action: () => soundEngine.setTheme("battle_surprised", true) },
+        { label: "ジングル：通常戦闘→通常戦闘BGM", action: () => soundEngine.setTheme("battle_normal", true) },
+        { label: "ジングル：強敵/ボス→ボスBGM", action: () => soundEngine.setTheme("battle_boss", true) },
+        { label: "ファンファーレ：通常戦闘勝利", action: () => soundEngine.playVictoryFanfare(false) },
+        { label: "ファンファーレ：ボス撃破勝利", action: () => soundEngine.playVictoryFanfare(true) },
+        { label: "レクイエム：全滅時", action: () => soundEngine.playRequiem() }
+      ];
+
+      const text = [
+        "【サウンドテスト】",
+        `${statusMsg}\n現在のBGM音量：${soundEngine.getVolumeLabel()}（音量ボタンで「小・中・大」を切り替えられます）`,
+        "試聴したい楽曲・ジングル・ファンファーレを選択してください。"
+      ].join("\n\n");
+
+      const choices = testItems.map((item) => ({
+        label: item.label,
+        onSelect: () => {
+          item.action();
+          showSoundTest(`「${item.label}」を再生しました。`);
+        }
+      }));
+
+      choices.push({
+        label: "タイトル画面へ戻る",
+        onSelect: showTitle
+      });
+
+      renderScreen(text, choices, "", "サウンドテスト", "試聴する音源またはタイトルへ戻るを選択してください", true);
+    }
+
     function renderScreen(
       sceneText,
       choices = [],
@@ -1125,7 +1302,6 @@
       nextActionGuide = "選択エリアから行動を選択してください",
       focusLog = false
     ) {
-      // タイトル画面以降では上部の音声ボタンを隠し、下部の音声設定領域を使う
       els.titleAudioToggles.classList.add("hidden");
       els.titleScreen.classList.add("hidden");
       els.gameView.classList.remove("hidden");
@@ -1168,8 +1344,8 @@
     }
 
     function renderPartyAndSummary() {
-      if (state.screen === "STORY" || state.screen === "CHAR_CREATE") {
-        els.statusSummary.textContent = `所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote}`;
+      if (state.screen === "STORY" || state.screen === "CHAR_CREATE" || state.screen === "SOUND_TEST") {
+        els.statusSummary.textContent = `所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote} | BGM音量: ${soundEngine.getVolumeLabel()}`;
         els.partyArea.innerHTML = "";
         return;
       }
@@ -1224,6 +1400,14 @@
       syncAudioButtonLabels();
     }
 
+    function handleCycleVolume() {
+      soundEngine.unlockAndStartIfNeeded();
+      const nextLabel = soundEngine.cycleVolume();
+      syncAudioButtonLabels();
+      renderPartyAndSummary();
+      soundEngine.speak(`BGM音量を${nextLabel}にしました`, true);
+    }
+
     function handleToggleVoice() {
       const next = !soundEngine.getVoice();
       soundEngine.setVoice(next);
@@ -1236,10 +1420,13 @@
     }
 
     els.toggleBgmBtnTitle.addEventListener("click", handleToggleBgm);
-    els.toggleBgmBtnGame.addEventListener("click", handleToggleBgm);
+    els.bgmVolumeBtnTitle.addEventListener("click", handleCycleVolume);
     els.toggleVoiceBtnTitle.addEventListener("click", handleToggleVoice);
-    els.toggleVoiceBtnGame.addEventListener("click", handleToggleVoice);
     els.repeatSpeechBtnTitle.addEventListener("click", handleRepeatSpeech);
+
+    els.toggleBgmBtnGame.addEventListener("click", handleToggleBgm);
+    els.bgmVolumeBtnGame.addEventListener("click", handleCycleVolume);
+    els.toggleVoiceBtnGame.addEventListener("click", handleToggleVoice);
     els.repeatSpeechBtnGame.addEventListener("click", handleRepeatSpeech);
 
     // =========================================================
@@ -1249,7 +1436,6 @@
       renderTitleScreen();
     }
 
-    // --- 練習用ステージ ---
     function startTutorial() {
       state.screen = "TUTORIAL";
       soundEngine.setTheme("tutorial");
@@ -1309,7 +1495,6 @@
       );
     }
 
-    // --- ストーリー説明画面（キャラクター作成と分離） ---
     function showStoryIntro() {
       state.screen = "STORY";
       soundEngine.setTheme("tutorial");
@@ -1347,7 +1532,6 @@
       );
     }
 
-    // --- キャラクター作成画面 ---
     function startCharCreate() {
       state.screen = "CHAR_CREATE";
       soundEngine.setTheme("tutorial");
@@ -1402,7 +1586,6 @@
       );
     }
 
-    // --- 拠点：黒鉄の街 ---
     function showTown(msg = "黒鉄の街にいる。") {
       state.screen = "TOWN";
       soundEngine.setTheme("town");
@@ -1638,7 +1821,6 @@
       state.screen = "EXPLORE";
       soundEngine.setTheme("tutorial");
 
-      // 全階層通算到達度（0〜90）から現在の階層を同期
       const computedFloor = Math.min(9, Math.max(1, Math.floor(state.progress / 10) + 1));
       state.floor = computedFloor;
 
@@ -1646,7 +1828,6 @@
       const floorStart = (state.floor - 1) * 10;
       const floorEnd = state.floor * 10;
 
-      // 最深部（9階到達度90）到達でラスボス戦
       if (state.progress >= 90) {
         startBattle("normal", true);
         return;
@@ -1715,7 +1896,6 @@
       const prevFloor = state.floor;
       const nextProgress = Number((state.progress + deltaProgress).toFixed(1));
 
-      // 到達度0以下になったら黒鉄の街へ無事帰還
       if (nextProgress <= 0) {
         state.progress = 0;
         state.floor = 1;
@@ -2053,7 +2233,6 @@
       }
 
       const hero = state.party[0];
-      // 主人公が戦闘不能または行動不能の場合は仲間AIだけでターン進行
       if (!hero || hero.hp <= 0 || hero.stunned) {
         let skipMsg = log.trim();
         if (hero && hero.hp > 0 && hero.stunned) {
@@ -2080,7 +2259,6 @@
       return Math.max(1, Math.floor((mag - def * 0.25) * mult * rand));
     }
 
-    // 主人公の行動入力画面（複数の敵がいる場合は対象選択も可能）
     function renderHeroCommandScreen(logSoFar, focusLog = false) {
       const b = state.battle;
       const hero = state.party[0];
@@ -2223,7 +2401,6 @@
           }
         ];
 
-        // 複数の敵がいる場合は攻撃対象切り替え選択肢を追加
         if (aliveEnemies.length >= 2) {
           choices.push({
             label: `攻撃対象を切り替える（現在：${targetEnemy.name}）`,
@@ -2331,7 +2508,6 @@
       executeEnemyPhase(combinedLog);
     }
 
-    // 仲間AI（職業と特性に応じた自律行動）
     function executeCompanionsAI(logSoFar) {
       const b = state.battle;
       if (!b || state.party.length <= 1) return logSoFar;
@@ -2371,7 +2547,6 @@
           (p) => p.hp > 0 && (p.hp <= getEffectiveStats(p, state.party).maxHp * 0.55 || p.poisoned)
         );
 
-        // スキル使用判断（職業・特性）
         if (skillReady) {
           if (ally.jobKey === "healer" && anyInjured) {
             log += `${executeSkillForCharacter(ally, eff, target)}\n`;
@@ -2399,7 +2574,6 @@
           }
         }
 
-        // 通常行動判断（特性・職業）
         ally.sp = Math.min(100, ally.sp + 10);
 
         if (ally.trait === "心配性" && hpRatio < 0.6) {
@@ -2429,7 +2603,6 @@
             log += `${ally.name}は${target.name}を観察して様子をうかがった。\n`;
           }
         } else {
-          // 魔術系は魔法攻撃、その他は積極物理攻撃
           if (ally.jobKey === "mage") {
             const raw = calcMagicDamage(eff.mag, target.def, 1.15);
             const res = applyDamageToEnemy(target, raw, true, ally);
@@ -2636,7 +2809,6 @@
           if (state.screen === "EXPLORE") soundEngine.setTheme("tutorial");
         });
         renderExplore(`${msg ? msg + "\n\n" : ""}戦闘に勝利した！${rewardGold} Gを獲得。`);
-        // 勝利直後もログへフォーカスを移す
         els.logBox.focus();
         return true;
       }
