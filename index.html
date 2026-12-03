@@ -225,7 +225,6 @@
         <div class="brand">ザ・ダークマイン</div>
         <div id="headerStatus" class="status-strip">タイトル画面</div>
       </div>
-      <!-- タイトル画面でのみ上部に表示する音声設定 -->
       <div id="titleAudioToggles" class="quick-toggles">
         <button id="toggleBgmBtnTitle" class="btn-small" type="button">BGM: ON</button>
         <button id="bgmVolumeBtnTitle" class="btn-small" type="button">BGM音量: 小</button>
@@ -234,14 +233,12 @@
       </div>
     </header>
 
-    <!-- 独立したタイトル画面 -->
     <section id="titleScreen" class="title-screen" aria-label="タイトル画面">
       <h1 class="title-heading">ザ・ダークマイン</h1>
       <div id="titleIntroBox" class="log-box" tabindex="-1" role="region" aria-live="polite" aria-label="タイトル案内"></div>
       <div id="titleChoicesArea" class="choices"></div>
     </section>
 
-    <!-- ゲーム本編・進行画面（場面 → 選択 → 現在の状態 → 音声設定の順） -->
     <div id="gameView" class="game-view hidden">
       <main class="panel">
         <h2 class="section-title">現在の場面</h2>
@@ -260,7 +257,6 @@
         <div id="partyArea" class="party-grid"></div>
       </section>
 
-      <!-- タイトル画面以降に下部配置される音声・BGM設定領域 -->
       <footer class="bottom-audio-bar" aria-label="音声・BGM設定">
         <span class="help-note">音声・BGM設定</span>
         <div class="quick-toggles">
@@ -394,7 +390,7 @@
     ];
 
     // =========================================================
-    // 2. 音声（バイオリン音色・音量小/中/大・サウンドテスト・BGM・ジングル）エンジン
+    // 2. 音声（繊細なバイオリン・音量小/中/大・サウンドテスト・BGM・ジングル）エンジン
     // =========================================================
     const soundEngine = (() => {
       const VOLUME_LEVELS = [
@@ -488,66 +484,66 @@
         osc.stop(now + duration + 0.02);
       }
 
-      // 伸びのあるバイオリン音色（弓のアタック・ビブラート・倍音共鳴フィルター）
-      function triggerViolinNote(midi, duration = 0.85, gainPeak = 0.042, delay = 0) {
+      // 繊細で伸びやかなバイオリン音色（主張を抑え、柔らかな弓の入りと余韻）
+      function triggerViolinNote(midi, duration = 0.9, gainPeak = 0.022, delay = 0) {
         if (!bgmOn) return;
         ensureAudio();
         if (!audioCtx || !midi) return;
-        const scaledGain = Math.min(0.32, gainPeak * getVolumeScale());
+        const scaledGain = Math.min(0.22, gainPeak * getVolumeScale());
         const now = audioCtx.currentTime + delay;
         const baseFreq = midiToFreq(midi);
 
         const oscMain = audioCtx.createOscillator();
-        const oscHarm = audioCtx.createOscillator();
+        const oscSoft = audioCtx.createOscillator();
         const filter = audioCtx.createBiquadFilter();
         const vibOsc = audioCtx.createOscillator();
         const vibGain = audioCtx.createGain();
         const gain = audioCtx.createGain();
 
-        oscMain.type = "sawtooth";
-        oscHarm.type = "triangle";
+        oscMain.type = "triangle";
+        oscSoft.type = "sawtooth";
         oscMain.frequency.setValueAtTime(baseFreq, now);
-        oscHarm.frequency.setValueAtTime(baseFreq * 2, now);
+        oscSoft.frequency.setValueAtTime(baseFreq, now);
 
-        // 弓鳴りらしいビブラート（5.2Hz、遅れて深まる）
+        // 控えめで繊細なビブラート（4.5Hz）
         vibOsc.type = "sine";
-        vibOsc.frequency.setValueAtTime(5.2, now);
+        vibOsc.frequency.setValueAtTime(4.5, now);
         vibGain.gain.setValueAtTime(0.0001, now);
-        vibGain.gain.linearRampToValueAtTime(baseFreq * 0.012, now + Math.min(0.35, duration * 0.45));
+        vibGain.gain.linearRampToValueAtTime(baseFreq * 0.007, now + Math.min(0.4, duration * 0.5));
         vibOsc.connect(vibGain);
         vibGain.connect(oscMain.frequency);
-        vibGain.connect(oscHarm.frequency);
+        vibGain.connect(oscSoft.frequency);
 
-        // 弦楽器の共鳴を演出するローパス＋レゾナンス
+        // 柔らかめのローパスフィルターで弦の角を取る
         filter.type = "lowpass";
-        filter.Q.setValueAtTime(2.6, now);
-        filter.frequency.setValueAtTime(baseFreq * 1.8, now);
-        filter.frequency.linearRampToValueAtTime(baseFreq * 4.2, now + Math.min(0.28, duration * 0.35));
-        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.6, now + duration);
+        filter.Q.setValueAtTime(1.4, now);
+        filter.frequency.setValueAtTime(baseFreq * 1.4, now);
+        filter.frequency.linearRampToValueAtTime(baseFreq * 2.5, now + Math.min(0.32, duration * 0.4));
+        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.2, now + duration);
 
-        // 伸びのある弓のアタックと余韻
-        const attackTime = Math.min(0.18, duration * 0.25);
+        // 弓をそっと置くような緩やかなアタックと自然な減衰
+        const attackTime = Math.min(0.26, duration * 0.32);
         gain.gain.setValueAtTime(0.0001, now);
         gain.gain.linearRampToValueAtTime(scaledGain, now + attackTime);
-        gain.gain.setValueAtTime(scaledGain * 0.88, now + Math.max(attackTime + 0.02, duration * 0.72));
+        gain.gain.setValueAtTime(scaledGain * 0.78, now + Math.max(attackTime + 0.02, duration * 0.68));
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-        const harmGain = audioCtx.createGain();
-        harmGain.gain.setValueAtTime(0.25, now);
+        const softGain = audioCtx.createGain();
+        softGain.gain.setValueAtTime(0.32, now);
 
         oscMain.connect(filter);
-        oscHarm.connect(harmGain);
-        harmGain.connect(filter);
+        oscSoft.connect(softGain);
+        softGain.connect(filter);
         filter.connect(gain);
         gain.connect(audioCtx.destination);
 
         oscMain.start(now);
-        oscHarm.start(now);
+        oscSoft.start(now);
         vibOsc.start(now);
 
         const stopAt = now + duration + 0.04;
         oscMain.stop(stopAt);
-        oscHarm.stop(stopAt);
+        oscSoft.stop(stopAt);
         vibOsc.stop(stopAt);
       }
 
@@ -601,7 +597,6 @@
         osc.stop(now + duration + 0.02);
       }
 
-      // エンカウントジングル
       function playEncounterJingle(battleMode, onComplete) {
         if (!bgmOn) {
           if (onComplete) onComplete();
@@ -651,7 +646,6 @@
         }, totalMs);
       }
 
-      // 勝利のファンファーレ
       function playVictoryFanfare(isBoss = false, onComplete = null) {
         if (!bgmOn) {
           if (onComplete) onComplete();
@@ -696,7 +690,6 @@
         }
       }
 
-      // 全滅時のレクイエム（鎮魂曲）
       function playRequiem() {
         stopBgmLoop();
         currentBgmTheme = "requiem";
@@ -720,71 +713,62 @@
         });
       }
 
-      // タイトルBGM「ザ・ダークマイン」（伸びのあるバイオリンサビ入りドラマチック構成）
+      // タイトルBGM「ザ・ダークマイン」（繊細なバイオリンと静・動のメリハリ構成）
       function stepTitleEpic(s) {
         const pos = s % 128;
-        if (pos < 28) {
-          // 導入：重厚な低音と静かな導入旋律＋控えめなバイオリン
-          if (pos % 7 === 0) triggerNote(38, 3.2, "sawtooth", 0.022);
-          if (pos % 4 === 0) triggerNote(50, 1.4, "sine", 0.028);
-          const introMel = [62, 65, 69, 65, 62, 60];
-          triggerNote(introMel[pos % introMel.length], 0.45, "triangle", 0.022);
-          if (pos % 7 === 0) triggerViolinNote(74, 1.8, 0.028);
-        } else if (pos < 56) {
-          // 展開：高まる緊張感とバイオリンの予兆フレーズ
-          if (pos % 4 === 0) triggerNote(38, 1.8, "sawtooth", 0.026);
-          if (pos % 4 === 2) triggerNote(45, 1.8, "sawtooth", 0.024);
-          const riseMel = [62, 69, 72, 69, 65, 69, 67, 65];
-          triggerNote(riseMel[pos % riseMel.length], 0.35, "sawtooth", 0.02);
-          if (pos % 4 === 0) triggerViolinNote(77, 1.4, 0.034);
-          if (pos % 4 === 2) triggerViolinNote(76, 1.4, 0.034);
-        } else if (pos < 104) {
-          // ドラマチックなバイオリン・サビ（伸びやかなロングトーンと感情的な旋律）
-          const chorusBass = [41, 43, 45, 48, 41, 43, 45, 38];
-          const barIndex = Math.floor((pos - 56) / 6) % chorusBass.length;
-          const stepInBar = (pos - 56) % 6;
+
+        if (pos < 24) {
+          // 1. 静かな導入：低い響きと控えめなアルペジオ（バイオリンは休止で余白を作る）
+          if (pos % 8 === 0) triggerNote(38, 3.4, "sine", 0.024);
+          if (pos % 4 === 0) triggerNote(50, 1.5, "sine", 0.024);
+          const introNotes = [62, 0, 65, 0, 69, 0, 65, 0];
+          const n = introNotes[pos % introNotes.length];
+          if (n > 0) triggerNote(n, 0.55, "sine", 0.022);
+        } else if (pos < 52) {
+          // 2. 引き締まった展開：刻む低音と短いバイオリンの合いの手
+          if (pos % 4 === 0) triggerNote(38, 1.4, "sawtooth", 0.024);
+          if (pos % 4 === 2) triggerNote(45, 1.2, "triangle", 0.02);
+          const buildNotes = [62, 65, 69, 67, 65, 64, 62, 60];
+          triggerNote(buildNotes[pos % buildNotes.length], 0.35, "triangle", 0.02);
+          // 8拍ごとに繊細なバイオリンがひと息つくように入る
+          if ((pos - 24) % 8 === 0) triggerViolinNote(74, 1.35, 0.019);
+          if ((pos - 24) % 8 === 4) triggerViolinNote(72, 1.25, 0.017);
+        } else if (pos < 96) {
+          // 3. 繊細なサビ：和音とアルペジオを主軸にしつつ、要所でバイオリンが静かに歌う
+          const rel = pos - 52;
+          const bar = Math.floor(rel / 6);
+          const stepInBar = rel % 6;
+          const bassSeq = [41, 43, 45, 48, 41, 43, 45, 38];
           if (stepInBar === 0) {
-            triggerNote(chorusBass[barIndex], 2.6, "sawtooth", 0.032);
-            triggerNote(chorusBass[barIndex] + 12, 2.2, "sine", 0.024);
+            triggerNote(bassSeq[bar % bassSeq.length], 2.4, "sine", 0.028);
           }
 
-          // バイオリンのドラマチックなサビ旋律（4拍〜6拍単位で伸びやかに歌う）
-          const violinChorus = [
-            { step: 0, midi: 81, dur: 1.65, gain: 0.048 }, // ラ（高音で伸びる）
-            { step: 3, midi: 84, dur: 1.35, gain: 0.046 }, // ド
-            { step: 6, midi: 86, dur: 1.9,  gain: 0.052 }, // レ（頂点のロングトーン）
-            { step: 10, midi: 84, dur: 1.1, gain: 0.044 }, // ド
-            { step: 12, midi: 81, dur: 1.5, gain: 0.048 }, // ラ
-            { step: 15, midi: 79, dur: 1.4, gain: 0.045 }, // ソ
-            { step: 18, midi: 77, dur: 1.8, gain: 0.048 }, // ファ（切なく伸びる）
-            { step: 22, midi: 79, dur: 1.3, gain: 0.045 }, // ソ
-            { step: 24, midi: 81, dur: 1.7, gain: 0.050 }, // ラ
-            { step: 28, midi: 84, dur: 1.4, gain: 0.048 }, // ド
-            { step: 31, midi: 88, dur: 2.1, gain: 0.054 }, // ミ（最高潮のロングトーン）
-            { step: 35, midi: 86, dur: 1.3, gain: 0.048 }, // レ
-            { step: 37, midi: 84, dur: 1.4, gain: 0.046 }, // ド
-            { step: 40, midi: 81, dur: 1.6, gain: 0.048 }, // ラ
-            { step: 44, midi: 77, dur: 1.9, gain: 0.046 }  // ファ
+          // 透明感のあるアルペジオ伴奏
+          const arpSeq = [69, 72, 76, 72, 69, 65];
+          triggerNote(arpSeq[stepInBar], 0.42, "triangle", 0.018);
+
+          // バイオリンは間隔をあけて繊細に差し込む（主張しすぎない）
+          const subtleViolin = [
+            { at: 0,  midi: 81, dur: 1.5, gain: 0.023 },
+            { at: 7,  midi: 79, dur: 1.4, gain: 0.021 },
+            { at: 14, midi: 77, dur: 1.7, gain: 0.022 },
+            { at: 22, midi: 81, dur: 1.5, gain: 0.023 },
+            { at: 29, midi: 84, dur: 1.6, gain: 0.024 },
+            { at: 37, midi: 79, dur: 1.6, gain: 0.021 }
           ];
-          const cPos = (pos - 56) % 48;
-          const vHit = violinChorus.find((v) => v.step === cPos);
-          if (vHit) {
-            triggerViolinNote(vHit.midi, vHit.dur, vHit.gain);
+          const hit = subtleViolin.find((v) => v.at === rel);
+          if (hit) {
+            triggerViolinNote(hit.midi, hit.dur, hit.gain);
           }
-
-          // アルペジオと低音刻みでサビの推進力を支える
-          const arpNotes = [69, 72, 76, 72];
-          triggerNote(arpNotes[pos % arpNotes.length], 0.35, "triangle", 0.02);
         } else {
-          // 終結：バイオリンの余韻を残して静かに落ち着く
-          if (pos === 104) triggerViolinNote(74, 2.4, 0.042);
-          if (pos === 112) triggerViolinNote(69, 2.6, 0.036);
-          if (pos === 120) triggerViolinNote(62, 3.2, 0.032);
-          if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.026);
+          // 4. 静寂への収束：音を減らし、最後に小さな余韻を残す
+          if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.022);
+          if (pos === 98) triggerViolinNote(74, 1.8, 0.018);
+          if (pos === 108) triggerNote(69, 1.4, "sine", 0.02);
+          if (pos === 118) triggerNote(62, 2.0, "sine", 0.018);
         }
       }
 
-      // 練習用ステージ・探索BGM
       function stepTutorial(s) {
         const arp = [57, 60, 64, 67, 64, 60];
         const mel = [69, 0, 67, 64, 60, 0, 62, 64];
@@ -794,7 +778,6 @@
         if (m > 0) triggerNote(m, 0.45, "sine", 0.028);
       }
 
-      // 黒鉄の街BGM
       function stepTown(s) {
         const chords = [
           [50, 57, 62, 66],
@@ -810,7 +793,6 @@
         if (beat === 2 || beat === 6) triggerNote(ch[2] + 12, 0.6, "triangle", 0.018);
       }
 
-      // 冒険者ギルドBGM
       function stepGuild(s) {
         const bassLine = [50, 0, 57, 50, 55, 0, 57, 59];
         const pubLead = [74, 77, 79, 81, 79, 77, 74, 72, 74, 77, 79, 74, 72, 69, 71, 72];
@@ -821,7 +803,6 @@
         if (s % 2 === 1) triggerNote(62, 0.16, "triangle", 0.016);
       }
 
-      // 商店BGM
       function stepShop(s) {
         const dwarfBass = [48, 55, 52, 55];
         const dwarfMel = [60, 64, 67, 64, 65, 62, 60, 55];
@@ -830,7 +811,6 @@
         if (s % 4 === 2) triggerPercussion("anvil", 0.022);
       }
 
-      // 病院BGM
       function stepHospital(s) {
         const mournChords = [
           [45, 52, 55, 60],
@@ -846,7 +826,6 @@
         if (beat === 2 || beat === 6) triggerPercussion("pulse", 0.018);
       }
 
-      // 戦闘BGM①：待ち伏せ
       function stepBattleAmbush(s) {
         const bass = [45, 45, 52, 45, 48, 48, 55, 52];
         const lead = [69, 72, 76, 74, 72, 76, 79, 76, 74, 72, 71, 72, 74, 76, 72, 69];
@@ -856,7 +835,6 @@
         else triggerPercussion("snare", 0.02);
       }
 
-      // 戦闘BGM②：奇襲
       function stepBattleSurprised(s) {
         const irregularBass = [38, 44, 38, 45, 38, 44, 43];
         const panicLead = [74, 75, 74, 68, 74, 77, 75, 71, 69, 74, 75, 68, 69, 65];
@@ -866,7 +844,6 @@
         if (s % 7 === 0 || s % 7 === 3) triggerPercussion("kick", 0.034);
       }
 
-      // 戦闘BGM③：通常戦闘
       function stepBattleNormal(s) {
         const bass = [40, 40, 47, 40, 43, 43, 45, 47];
         const lead = [64, 67, 71, 72, 71, 67, 64, 62, 64, 67, 74, 72, 71, 69, 67, 66];
@@ -876,7 +853,6 @@
         if (s % 4 === 1 || s % 4 === 3) triggerPercussion("snare", 0.024);
       }
 
-      // 戦闘BGM④：強敵・ボス戦
       function stepBattleBoss(s) {
         const bossBass = [38, 38, 38, 44, 38, 38, 45, 41];
         const bossLead = [
@@ -897,7 +873,7 @@
 
       function getIntervalForTheme(themeName) {
         if (themeName.startsWith("battle_")) return 260;
-        if (themeName === "title") return 420;
+        if (themeName === "title") return 440;
         return 500;
       }
 
@@ -1014,7 +990,7 @@
     // =========================================================
     // 3. ゲーム状態管理
     // =========================================================
-    const SAVE_KEY = "the_dark_mine_save_v7";
+    const SAVE_KEY = "the_dark_mine_save_v8";
 
     let state = {
       screen: "TITLE",
@@ -1211,8 +1187,7 @@
       const introText = [
         "ザ・ダークマイン",
         "かつて炭鉱として栄えた「黒鉄の街」の廃坑を舞台としたテキストベース・ダンジョンRPG。",
-        `BGMはデフォルトでオン、音量は「${soundEngine.getVolumeLabel()}」に設定されています。タイトル曲にはバイオリンのサビ旋律が流れます。`,
-        "次の操作：タイトルメニューから行動を選択してください。"
+        `BGM音量初期値：${soundEngine.getVolumeLabel()}。`
       ].join("\n\n");
 
       els.titleIntroBox.textContent = introText;
@@ -1221,14 +1196,14 @@
 
       const hasSave = Boolean(localStorage.getItem(SAVE_KEY));
       const choices = [
-        { label: "練習用ステージへ進む（1人プレイ・到達度10）", onSelect: startTutorial },
-        { label: "本編に進む（プロローグ・主人公作成へ）", onSelect: showStoryIntro },
+        { label: "練習用ステージへ進む", onSelect: startTutorial },
+        { label: "本編に進む", onSelect: showStoryIntro },
         {
           label: "セーブデータから再開する",
           disabled: !hasSave,
           onSelect: loadGame
         },
-        { label: "サウンドテスト（BGM・ジングル・効果音の試聴）", onSelect: () => showSoundTest("現在、タイトルBGM（バイオリンサビ入り）を再生中。") }
+        { label: "サウンドテスト", onSelect: () => showSoundTest("サウンドテスト") }
       ];
 
       choices.forEach((choice, idx) => {
@@ -1250,10 +1225,10 @@
       soundEngine.speak(speechBundle);
     }
 
-    function showSoundTest(statusMsg = "サウンドテスト中。") {
+    function showSoundTest(statusMsg = "サウンドテスト") {
       state.screen = "SOUND_TEST";
       const testItems = [
-        { label: "BGM：タイトル（バイオリンサビ入り）", action: () => soundEngine.setTheme("title", false) },
+        { label: "BGM：ザ・ダークマイン", action: () => soundEngine.setTheme("title", false) },
         { label: "BGM：探索・練習ステージ", action: () => soundEngine.setTheme("tutorial", false) },
         { label: "BGM：黒鉄の街", action: () => soundEngine.setTheme("town", false) },
         { label: "BGM：冒険者ギルド", action: () => soundEngine.setTheme("guild", false) },
@@ -1263,26 +1238,22 @@
         { label: "戦闘BGM：奇襲", action: () => soundEngine.setTheme("battle_surprised", false) },
         { label: "戦闘BGM：通常戦闘", action: () => soundEngine.setTheme("battle_normal", false) },
         { label: "戦闘BGM：強敵・ボス戦", action: () => soundEngine.setTheme("battle_boss", false) },
-        { label: "ジングル：待ち伏せ→待ち伏せBGM", action: () => soundEngine.setTheme("battle_ambush", true) },
-        { label: "ジングル：奇襲→奇襲BGM", action: () => soundEngine.setTheme("battle_surprised", true) },
-        { label: "ジングル：通常戦闘→通常戦闘BGM", action: () => soundEngine.setTheme("battle_normal", true) },
-        { label: "ジングル：強敵/ボス→ボスBGM", action: () => soundEngine.setTheme("battle_boss", true) },
+        { label: "ジングル：待ち伏せ", action: () => soundEngine.setTheme("battle_ambush", true) },
+        { label: "ジングル：奇襲", action: () => soundEngine.setTheme("battle_surprised", true) },
+        { label: "ジングル：通常戦闘", action: () => soundEngine.setTheme("battle_normal", true) },
+        { label: "ジングル：強敵・ボス戦", action: () => soundEngine.setTheme("battle_boss", true) },
         { label: "ファンファーレ：通常戦闘勝利", action: () => soundEngine.playVictoryFanfare(false) },
         { label: "ファンファーレ：ボス撃破勝利", action: () => soundEngine.playVictoryFanfare(true) },
         { label: "レクイエム：全滅時", action: () => soundEngine.playRequiem() }
       ];
 
-      const text = [
-        "【サウンドテスト】",
-        `${statusMsg}\n現在のBGM音量：${soundEngine.getVolumeLabel()}（音量ボタンで「小・中・大」を切り替えられます）`,
-        "試聴したい楽曲・ジングル・ファンファーレを選択してください。"
-      ].join("\n\n");
+      const text = `${statusMsg}（音量：${soundEngine.getVolumeLabel()}）`;
 
       const choices = testItems.map((item) => ({
         label: item.label,
         onSelect: () => {
           item.action();
-          showSoundTest(`「${item.label}」を再生しました。`);
+          showSoundTest(`再生中：${item.label}`);
         }
       }));
 
@@ -1291,7 +1262,7 @@
         onSelect: showTitle
       });
 
-      renderScreen(text, choices, "", "サウンドテスト", "試聴する音源またはタイトルへ戻るを選択してください", true);
+      renderScreen(text, choices, "", "サウンドテスト", "項目を選択してください", true);
     }
 
     function renderScreen(
@@ -1299,7 +1270,7 @@
       choices = [],
       customInputHtml = "",
       headerLabel = "",
-      nextActionGuide = "選択エリアから行動を選択してください",
+      nextActionGuide = "選択してください",
       focusLog = false
     ) {
       els.titleAudioToggles.classList.add("hidden");
@@ -1307,7 +1278,7 @@
       els.gameView.classList.remove("hidden");
       syncAudioButtonLabels();
 
-      const fullSceneText = `${sceneText}\n\n次の操作：${nextActionGuide}。`;
+      const fullSceneText = `${sceneText}\n\n次の操作：${nextActionGuide}`;
 
       els.logBox.textContent = fullSceneText;
       els.customInputArea.innerHTML = customInputHtml;
@@ -1325,7 +1296,7 @@
         btn.type = "button";
         const num = idx + 1;
         btn.disabled = Boolean(choice.disabled);
-        btn.textContent = `${num}: ${choice.label}`;
+        btn.textContent = `${num}:${choice.label}`;
         btn.addEventListener("click", () => {
           if (choice.disabled) return;
           soundEngine.playTone(580, 0.06, "sine", 0.04);
@@ -1345,17 +1316,15 @@
 
     function renderPartyAndSummary() {
       if (state.screen === "STORY" || state.screen === "CHAR_CREATE" || state.screen === "SOUND_TEST") {
-        els.statusSummary.textContent = `所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote} | BGM音量: ${soundEngine.getVolumeLabel()}`;
+        els.statusSummary.textContent = `所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote}`;
         els.partyArea.innerHTML = "";
         return;
       }
 
-      const floorMin = (state.floor - 1) * 10;
-      const floorMax = state.floor * 10;
       const locInfo =
         state.screen === "TUTORIAL"
-          ? `練習ステージ（黒鉄の街への道） 現在の到達度：${state.tutorialProgress}/10（残り${Math.max(0, Number((10 - state.tutorialProgress).toFixed(1)))}）`
-          : `黒鉄の街・黒鉄大坑道 地下${state.floor}階 現在の到達度：${state.progress}（${floorMin}〜${floorMax}区間）`;
+          ? `練習ステージ 到達度：${state.tutorialProgress}/10`
+          : `黒鉄大坑道 地下${state.floor}階 到達度：${state.progress}`;
 
       els.statusSummary.textContent = `${locInfo} | 所持金: ${state.gold} G | キャンプ資材: ${state.items.campKit} | 薬草: ${state.items.herb} | 毒消し草: ${state.items.antidote}`;
 
@@ -1367,7 +1336,7 @@
         const card = document.createElement("div");
         card.className = "char-card";
         card.innerHTML = `
-          <div class="char-name">${c.name}${c.isProtagonist ? "（主人公）" : "（仲間AI）"} [${jobName}]</div>
+          <div class="char-name">${c.name}${c.isProtagonist ? "（主人公）" : "（仲間）"} [${jobName}]</div>
           <div>特性: ${c.trait} | SP: ${c.sp} / CD: ${c.skillCd}</div>
           <div class="${hpClass}">HP: ${c.hp} / ${eff.maxHp}${c.poisoned ? " [毒]" : ""}${c.stunned ? " [行動不能]" : ""}${c.hp <= 0 ? " [戦闘不能]" : ""}</div>
           <div>攻:${eff.atk} 魔:${eff.mag} 守:${eff.def} 回:${eff.eva}% 武Cl.${c.weaponClass} 防Cl.${c.armorClass}</div>
@@ -1404,7 +1373,6 @@
       soundEngine.unlockAndStartIfNeeded();
       const nextLabel = soundEngine.cycleVolume();
       syncAudioButtonLabels();
-      renderPartyAndSummary();
       soundEngine.speak(`BGM音量を${nextLabel}にしました`, true);
     }
 
@@ -1441,17 +1409,15 @@
       soundEngine.setTheme("tutorial");
       state.tutorialProgress = 0;
       state.party = [createCharacter("見習い傭兵", "balanced", "バランス型", true)];
-      renderTutorialStep("ここは黒鉄の街へと続く山道の入り口。遠くに閉ざされた旧坑道の影が見える。1人で到達度10を目指そう。");
+      renderTutorialStep("黒鉄の街へ続く山道の入り口。到達度10を目指そう。");
     }
 
     function renderTutorialStep(message) {
       soundEngine.setTheme("tutorial");
-      const remaining = Math.max(0, Number((10 - state.tutorialProgress).toFixed(1)));
       if (state.tutorialProgress >= 10) {
-        const clearText = `${message}\n\n現在の到達度：10/10（残り0）。眼下に黒鉄の街の灯りが見えてくる。練習ステージクリア。本編へ進もう。`;
         renderScreen(
-          clearText,
-          [{ label: "本編へ進む（プロローグへ）", onSelect: showStoryIntro }],
+          `${message}\n\n到達度 10/10 達成。`,
+          [{ label: "本編へ進む", onSelect: showStoryIntro }],
           "",
           "練習ステージ：クリア",
           "本編へ進むを選択してください"
@@ -1459,39 +1425,38 @@
         return;
       }
 
-      const text = `${message}\n\n現在の到達度：${state.tutorialProgress}/10（残り${remaining}）`;
       renderScreen(
-        text,
+        `${message}\n\n到達度：${state.tutorialProgress}/10`,
         [
           {
-            label: "最短経路を進む（到達度+2）",
+            label: "【前進】最短経路を進む",
             onSelect: () => {
               state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 2).toFixed(1)));
-              renderTutorialStep("近道を急ぎ、到達度が2上がった。");
+              renderTutorialStep("最短経路を進んだ。");
             }
           },
           {
-            label: "迂回して安全な経路を進む（到達度+1）",
+            label: "【前進】迂回して安全な経路を進む",
             onSelect: () => {
               state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 1).toFixed(1)));
-              renderTutorialStep("岩陰を迂回して進み、到達度が1上がった。");
+              renderTutorialStep("迂回して進んだ。");
             }
           },
           {
-            label: "目印を残しながら進む（到達度+0.5）",
+            label: "【前進】目印を残しながら進む",
             onSelect: () => {
               state.tutorialProgress = Math.min(10, Number((state.tutorialProgress + 0.5).toFixed(1)));
-              renderTutorialStep("目印をつけながら進み、到達度が0.5上がった。");
+              renderTutorialStep("目印を残しながら進んだ。");
             }
           },
           {
-            label: "練習ステージをスキップして本編へ進む",
+            label: "本編へ進む",
             onSelect: showStoryIntro
           }
         ],
         "",
         "練習用ステージ",
-        "ルート選択またはスキップから行動を選択してください"
+        "選択してください"
       );
     }
 
@@ -1507,28 +1472,20 @@
       state.guildPool = generateGuildPool();
 
       const storyText = [
-        "【プロローグ：黒鉄の街と閉ざされた大坑道】",
-        "かつて良質な黒鉄鉱石を産出し、活気に満ちていた炭鉱の街「黒鉄の街」は、ある日を境に発生した原因不明の大事故によって閉山へと追い込まれた。",
-        "閉鎖された「黒鉄大坑道」の奥底からは不気味な咆哮と瘴気が漏れ出し、いまでは盗賊団や異形の怪物たちが巣食う魔境と化している。",
-        "街の領主ヴァルターは、大事故の真相究明と坑道深部の制圧を掲げ、各地から腕利きの傭兵を募る部隊を組織した。",
-        "あなたは新たな傭兵として黒鉄の街の門をくぐり、深淵へと続く大坑道へ挑むことになる。"
+        "かつて炭鉱として栄えた「黒鉄の街」は、原因不明の大事故によって閉山された。",
+        "閉鎖された「黒鉄大坑道」には盗賊や怪物が巣食い、領主ヴァルターは真相究明と制圧のため傭兵部隊を組織した。",
+        "あなたは新たな傭兵として黒鉄の街へと向かう。"
       ].join("\n\n");
 
       renderScreen(
         storyText,
         [
-          {
-            label: "キャラクター作成へ進む",
-            onSelect: startCharCreate
-          },
-          {
-            label: "タイトル画面に戻る",
-            onSelect: showTitle
-          }
+          { label: "キャラクター作成へ進む", onSelect: startCharCreate },
+          { label: "タイトル画面に戻る", onSelect: showTitle }
         ],
         "",
-        "プロローグ（物語の始まり）",
-        "ストーリーを確認したら、キャラクター作成へ進むを選択してください"
+        "プロローグ",
+        "選択してください"
       );
     }
 
@@ -1539,8 +1496,7 @@
     }
 
     function rollDraftCharacter(currentName) {
-      const jobKeys = Object.keys(JOBS);
-      const jobKey = pickRandom(jobKeys);
+      const jobKey = pickRandom(Object.keys(JOBS));
       state.draftChar = createCharacter(currentName || "冒険者", jobKey, rollTrait(), true);
       renderCharCreate();
     }
@@ -1549,10 +1505,10 @@
       const c = state.draftChar;
       const jobName = JOBS[c.jobKey].name;
       const candidateText = [
-        "【主人公キャラクター作成】",
-        "名前を入力し、提示されたステータスと特性で開始するか、やり直し（リロール）を選んでください。",
-        `候補ステータス：\n名前「${c.name}」／職業「${jobName}」／特性「${c.trait}」\nHP ${c.baseMaxHp} ／ 攻撃 ${c.baseAtk} ／ 魔術 ${c.baseMag} ／ 守備 ${c.baseDef} ／ 回避 ${c.baseEva}%`
-      ].join("\n\n");
+        `名前：${c.name}`,
+        `職業：${jobName} ／ 特性：${c.trait}`,
+        `HP ${c.baseMaxHp} ／ 攻 ${c.baseAtk} ／ 魔 ${c.baseMag} ／ 守 ${c.baseDef} ／ 回 ${c.baseEva}%`
+      ].join("\n");
 
       const inputHtml = `<label for="heroNameInput">主人公の名前: </label><input id="heroNameInput" type="text" value="${c.name}" maxlength="16" />`;
 
@@ -1560,7 +1516,7 @@
         candidateText,
         [
           {
-            label: "このステータスと特性で決定し、黒鉄の街へ行く",
+            label: "決定する",
             onSelect: () => {
               const inputEl = document.getElementById("heroNameInput");
               const finalName = (inputEl && inputEl.value.trim()) || c.name || "冒険者";
@@ -1568,11 +1524,11 @@
               state.party = [state.draftChar];
               state.guildPool = generateGuildPool();
               state.checkpoint = null;
-              showTown("黒鉄の街に到着した。まずは冒険者ギルドで仲間を集めるか、商店で備品を整えよう。");
+              showTown("黒鉄の街に到着した。");
             }
           },
           {
-            label: "ステータスと特性をやり直す（リロール）",
+            label: "やり直す",
             onSelect: () => {
               const inputEl = document.getElementById("heroNameInput");
               const curName = (inputEl && inputEl.value.trim()) || c.name;
@@ -1582,7 +1538,7 @@
         ],
         inputHtml,
         "キャラクター作成",
-        "決定またはやり直しから行動を選択してください"
+        "選択してください"
       );
     }
 
@@ -1601,15 +1557,15 @@
       renderScreen(
         msg,
         [
-          { label: "冒険者ギルド（仲間の雇用・編成／最大3名・ソロ可）", onSelect: showGuild },
-          { label: "商店（キャンプ資材・薬・クラス1〜4武具の購入）", onSelect: showShop },
-          { label: "病院（戦闘不能メンバーの治療・蘇生）", onSelect: showHospital },
-          { label: "黒鉄大坑道へ出発する（地下1階から）", onSelect: startDungeon },
+          { label: "冒険者ギルド", onSelect: showGuild },
+          { label: "商店", onSelect: showShop },
+          { label: "病院", onSelect: showHospital },
+          { label: "黒鉄大坑道へ出発する", onSelect: startDungeon },
           { label: "セーブする", onSelect: saveGame }
         ],
         "",
         "拠点：黒鉄の街",
-        "街の施設または出発から行動を選択してください"
+        "選択してください"
       );
     }
 
@@ -1625,11 +1581,11 @@
       ];
 
       state.guildPool.forEach((cand, idx) => {
-        lines.push(`${idx + 1}. ${cand.name}（${JOBS[cand.jobKey].name}／特性：${cand.trait}／HP ${cand.baseMaxHp}）`);
+        lines.push(`${idx + 1}. ${cand.name}（${JOBS[cand.jobKey].name}／${cand.trait}／HP ${cand.baseMaxHp}）`);
       });
 
       const choices = state.guildPool.map((cand) => ({
-        label: `${cand.name}（${JOBS[cand.jobKey].name}・${cand.trait}）を仲間に加える`,
+        label: `${cand.name}を仲間に加える`,
         disabled: hiredCount >= 3,
         onSelect: () => {
           state.party.push({ ...cand, isProtagonist: false });
@@ -1653,7 +1609,7 @@
       }
 
       choices.push({
-        label: "ギルドの候補を更新する",
+        label: "候補を更新する",
         onSelect: () => {
           state.guildPool = generateGuildPool();
           showGuild();
@@ -1661,11 +1617,11 @@
       });
 
       choices.push({
-        label: "街のメニューに戻る",
+        label: "黒鉄の街へ戻る",
         onSelect: () => showTown("黒鉄の街に戻った。")
       });
 
-      renderScreen(lines.join("\n\n"), choices, "", "冒険者ギルド", "仲間の雇用または戻るから行動を選択してください");
+      renderScreen(lines.join("\n\n"), choices, "", "冒険者ギルド", "選択してください");
     }
 
     function showShop() {
@@ -1676,10 +1632,7 @@
       const wCost = EQUIP_CLASSES[nextW].price;
       const aCost = EQUIP_CLASSES[nextA].price;
 
-      const text = [
-        "黒鉄の街の商店。ドワーフの店主が構える道具屋で、クラス4までの武具、キャンプ資材、回復薬を取り扱っている。",
-        `主人公「${lead.name}」の現在装備：武器クラス${lead.weaponClass}／防具クラス${lead.armorClass}`
-      ].join("\n\n");
+      const text = `商店\n${lead.name}：武器クラス${lead.weaponClass} ／ 防具クラス${lead.armorClass}`;
 
       const choices = [
         {
@@ -1692,7 +1645,7 @@
           }
         },
         {
-          label: "薬草を購入・HP30回復（30 G）",
+          label: "薬草を購入（30 G）",
           disabled: state.gold < 30,
           onSelect: () => {
             state.gold -= 30;
@@ -1710,10 +1663,7 @@
           }
         },
         {
-          label:
-            lead.weaponClass >= 4
-              ? "主人公武器は最大市販クラス4に到達済み"
-              : `主人公武器をクラス${nextW}へ強化（${wCost} G）`,
+          label: lead.weaponClass >= 4 ? "武器は最大クラス4" : `武器をクラス${nextW}へ強化（${wCost} G）`,
           disabled: lead.weaponClass >= 4 || state.gold < wCost,
           onSelect: () => {
             state.gold -= wCost;
@@ -1722,10 +1672,7 @@
           }
         },
         {
-          label:
-            lead.armorClass >= 4
-              ? "主人公防具は最大市販クラス4に到達済み"
-              : `主人公防具をクラス${nextA}へ強化（${aCost} G）`,
+          label: lead.armorClass >= 4 ? "防具は最大クラス4" : `防具をクラス${nextA}へ強化（${aCost} G）`,
           disabled: lead.armorClass >= 4 || state.gold < aCost,
           onSelect: () => {
             state.gold -= aCost;
@@ -1734,12 +1681,12 @@
           }
         },
         {
-          label: "街のメニューに戻る",
+          label: "黒鉄の街へ戻る",
           onSelect: () => showTown("黒鉄の街に戻った。")
         }
       ];
 
-      renderScreen(text, choices, "", "商店", "購入または戻るから行動を選択してください");
+      renderScreen(text, choices, "", "商店", "選択してください");
     }
 
     function showHospital() {
@@ -1748,11 +1695,11 @@
       const fee = 100 * state.floor;
       const text =
         fallen.length === 0
-          ? "病院：病床には重傷者や病人たちが身を寄せ、医師と看護師が慌ただしく動いている。現在、戦闘不能（HP0）のメンバーはいない。"
-          : `病院：瀕死の仲間や見知らぬ病人たちで埋められている。医師や看護師が懸命に看護する中、戦闘不能のメンバーが ${fallen.length} 人いる。治療費は1人あたり ${fee} G。治療すると特性が変化する場合がある。`;
+          ? "病院：戦闘不能のメンバーはいない。"
+          : `病院：戦闘不能のメンバー ${fallen.length} 人（治療費：1人 ${fee} G）。`;
 
       const choices = fallen.map((c) => ({
-        label: `${c.name}（${c.trait}）を治療・蘇生する（${fee} G）`,
+        label: `${c.name}を治療する（${fee} G）`,
         disabled: state.gold < fee,
         onSelect: () => {
           state.gold -= fee;
@@ -1760,35 +1707,35 @@
           c.hp = eff.maxHp;
           c.poisoned = false;
           c.stunned = false;
-          let changedMsg = `${c.name}は意識を取り戻し、HPが全快した。`;
+          let changedMsg = `${c.name}のHPが全快した。`;
           if (Math.random() < 0.35) {
             const others = TRAITS.filter((t) => t !== c.trait);
             const nextTrait = pickRandom(others);
             const prevTrait = c.trait;
             c.trait = nextTrait;
-            changedMsg += ` 死線を越えた影響で、特性が「${prevTrait}」から「${nextTrait}」へ変化した。`;
+            changedMsg += ` 特性が「${prevTrait}」から「${nextTrait}」へ変化した。`;
           }
           renderScreen(
             changedMsg,
-            [{ label: "病院メニューに戻る", onSelect: showHospital }],
+            [{ label: "病院へ戻る", onSelect: showHospital }],
             "",
-            "病院：治療完了",
-            "病院メニューに戻るを選択してください"
+            "病院",
+            "選択してください"
           );
         }
       }));
 
       choices.push({
-        label: "街のメニューに戻る",
+        label: "黒鉄の街へ戻る",
         onSelect: () => showTown("黒鉄の街に戻った。")
       });
 
-      renderScreen(text, choices, "", "病院", "治療または戻るから行動を選択してください");
+      renderScreen(text, choices, "", "病院", "選択してください");
     }
 
     function saveGame() {
       localStorage.setItem(SAVE_KEY, JSON.stringify(state));
-      showTown("現在の進行状況をセーブした。");
+      showTown("セーブした。");
     }
 
     function loadGame() {
@@ -1799,7 +1746,7 @@
     }
 
     // =========================================================
-    // 6. ダンジョン探索（前進・帰還ともに通算到達度で連続移動）
+    // 6. ダンジョン探索（前進・後退ともに通算到達度で連続移動）
     // =========================================================
     function startDungeon() {
       state.screen = "EXPLORE";
@@ -1825,70 +1772,57 @@
       state.floor = computedFloor;
 
       const floorObj = FLOORS[state.floor - 1];
-      const floorStart = (state.floor - 1) * 10;
-      const floorEnd = state.floor * 10;
 
       if (state.progress >= 90) {
         startBattle("normal", true);
         return;
       }
 
-      const remainingToNext = Math.max(0, Number((floorEnd - state.progress).toFixed(1)));
-      const text = `${msg}\n\n【${floorObj.name}】\n現在の到達度：${state.progress}（この階層の区間：${floorStart}〜${floorEnd}／次の階層まで残り${remainingToNext}／街への帰還まで残り${state.progress}）`;
+      const text = `${msg}\n\n${floorObj.name} ／ 到達度：${state.progress}`;
 
       const poisonedMember = state.party.find((c) => c.hp > 0 && c.poisoned);
 
       const choices = [
+        { label: "【前進】最短経路を進む", onSelect: () => moveExplore(2, 0.55) },
+        { label: "【前進】迂回して安全な経路を進む", onSelect: () => moveExplore(1, 0.25) },
         {
-          label: "【前進】最短経路を進む（到達度+2・発見される危険増）",
-          onSelect: () => moveExplore(2, 0.55)
-        },
-        {
-          label: "【前進】迂回して安全な経路を進む（到達度+1・発見される危険減）",
-          onSelect: () => moveExplore(1, 0.25)
-        },
-        {
-          label: "【前進】目印を残しながら進む（到達度+0.5・発見されづらい）",
+          label: "【前進】目印を残しながら進む",
           onSelect: () => {
             state.hasMarker = true;
             moveExplore(0.5, 0.12);
           }
         },
+        { label: "【後退】最短経路で戻る", onSelect: () => moveExplore(-2, 0.5) },
+        { label: "【後退】安全な経路で戻る", onSelect: () => moveExplore(-1, 0.22) },
+        { label: "【後退】目印を辿って戻る", onSelect: () => moveExplore(-0.5, 0.1) },
         {
-          label: "【帰還】最短経路で戻る（到達度-2・発見される危険増）",
-          onSelect: () => moveExplore(-2, 0.5)
-        },
-        {
-          label: "【帰還】安全な経路で戻る（到達度-1・発見される危険減）",
-          onSelect: () => moveExplore(-1, 0.22)
-        },
-        {
-          label: "【帰還】慎重に目印を辿って戻る（到達度-0.5・発見されづらい）",
-          onSelect: () => moveExplore(-0.5, 0.1)
-        },
-        {
-          label: "キャンプを貼る（キャンプ資材1消費・HP50%回復）",
+          label: "キャンプを張る",
           disabled: state.items.campKit <= 0,
           onSelect: useCamp
-        },
-        {
-          label: "薬草を使う（負傷メンバーのHP30回復）",
-          disabled: state.items.herb <= 0,
-          onSelect: useHerb
-        },
-        {
-          label: "毒消し草を使う（毒状態の味方を回復）",
-          disabled: state.items.antidote <= 0 || !poisonedMember,
-          onSelect: useAntidote
         }
       ];
+
+      if (state.items.herb > 0) {
+        choices.push({
+          label: "薬草を使う",
+          onSelect: useHerb
+        });
+      }
+
+      if (state.items.antidote > 0) {
+        choices.push({
+          label: "毒消し草を使う",
+          disabled: !poisonedMember,
+          onSelect: useAntidote
+        });
+      }
 
       renderScreen(
         text,
         choices,
         "",
-        `探索中：${floorObj.name}（到達度 ${state.progress}）`,
-        "前進・帰還ルートまたは休息から行動を選択してください"
+        `${floorObj.name}（到達度 ${state.progress}）`,
+        "行動を選択してください"
       );
     }
 
@@ -1899,7 +1833,7 @@
       if (nextProgress <= 0) {
         state.progress = 0;
         state.floor = 1;
-        showTown("黒鉄の街への通路（到達度0）まで戻り、無事に拠点へ帰還した！");
+        showTown("黒鉄の街へ帰還した。");
         return;
       }
 
@@ -1915,8 +1849,8 @@
 
       let transitionLog =
         deltaProgress > 0
-          ? `奥へと進み、到達度が ${deltaProgress} 上がった（現在 ${state.progress}）。`
-          : `地上へ向かって戻り、到達度が ${Math.abs(deltaProgress)} 下がった（現在 ${state.progress}）。`;
+          ? `前進した（到達度 ${state.progress}）。`
+          : `後退した（到達度 ${state.progress}）。`;
 
       if (newFloor > prevFloor) {
         state.checkpoint = {
@@ -1926,9 +1860,9 @@
           items: { ...state.items },
           party: JSON.parse(JSON.stringify(state.party))
         };
-        transitionLog += `\n階段を下り、${FLOORS[newFloor - 1].name}へ到達した（チェックポイント記録）。`;
+        transitionLog += `\n${FLOORS[newFloor - 1].name}へ進んだ。`;
       } else if (newFloor < prevFloor) {
-        transitionLog += `\n階段を上がり、${FLOORS[newFloor - 1].name}へ戻った。`;
+        transitionLog += `\n${FLOORS[newFloor - 1].name}へ戻った。`;
       }
 
       const hasEvader = state.party.some((p) => p.hp > 0 && p.jobKey === "evader");
@@ -1947,19 +1881,19 @@
         let lootMsg = "";
         if (Math.random() < 0.5) {
           state.gold += 50 * state.floor;
-          lootMsg = `宝箱から ${50 * state.floor} Gを見つけた。`;
+          lootMsg = `${50 * state.floor} Gを獲得した。`;
         } else if (dropClass > lead.weaponClass) {
           lead.weaponClass = dropClass;
-          lootMsg = `古びた宝箱から「${EQUIP_CLASSES[dropClass].namePrefix}の武器（クラス${dropClass}）」を獲得し、${lead.name}が装備した。`;
+          lootMsg = `${lead.name}が「${EQUIP_CLASSES[dropClass].namePrefix}の武器（クラス${dropClass}）」を獲得した。`;
         } else {
           state.items.herb += 1;
-          lootMsg = "探索中に薬草を1個見つけた。";
+          lootMsg = "薬草を1個手に入れた。";
         }
         renderExplore(`${transitionLog}\n${lootMsg}`);
         return;
       }
 
-      renderExplore(`${transitionLog} 周囲に異常はない。`);
+      renderExplore(transitionLog);
     }
 
     function useCamp() {
@@ -1979,7 +1913,7 @@
         items: { ...state.items },
         party: JSON.parse(JSON.stringify(state.party))
       };
-      renderExplore("キャンプを貼り、生存メンバーのHPを50%回復した。チェックポイントを記録。");
+      renderExplore("キャンプを張り、HPを50%回復した。");
     }
 
     function useHerb() {
@@ -1989,7 +1923,7 @@
       state.items.herb -= 1;
       const eff = getEffectiveStats(target, state.party);
       target.hp = Math.min(eff.maxHp, target.hp + 30);
-      renderExplore(`薬草を使い、${target.name}のHPが30回復した。`);
+      renderExplore(`${target.name}のHPが30回復した。`);
     }
 
     function useAntidote() {
@@ -1997,11 +1931,11 @@
       if (!target) return;
       state.items.antidote -= 1;
       target.poisoned = false;
-      renderExplore(`毒消し草を使い、${target.name}の毒を治療した。`);
+      renderExplore(`${target.name}の毒が治った。`);
     }
 
     // =========================================================
-    // 7. 戦闘システム（主人公のみ操作＋仲間AI自律行動＋ターゲット選択）
+    // 7. 戦闘システム
     // =========================================================
     function spawnEnemies(floor, forceBoss) {
       if (forceBoss) {
@@ -2041,7 +1975,7 @@
 
       if (!isMagic && (enemy.traitId === "phys_resist" || enemy.traitId === "curse_miasma")) {
         dmg = Math.max(1, Math.floor(dmg * 0.65));
-        extraLog += `（${enemy.name}の物理耐性で軽減）`;
+        extraLog += `（物理耐性）`;
       }
 
       enemy.hp = Math.max(0, enemy.hp - dmg);
@@ -2049,13 +1983,13 @@
       if (enemy.hp === 0 && enemy.traitId === "undead_endure" && !enemy.enduredOnce) {
         enemy.hp = 1;
         enemy.enduredOnce = true;
-        extraLog += ` しかし${enemy.name}は「不死の執念」によりHP1で踏みとどまった！`;
+        extraLog += ` ${enemy.name}はHP1で踏みとどまった。`;
       }
 
       if (enemy.hp === 0 && enemy.traitId === "death_counter" && attacker && attacker.hp > 0) {
         const counterDmg = Math.max(4, Math.floor(enemy.atk * 0.6));
         attacker.hp = Math.max(0, attacker.hp - counterDmg);
-        extraLog += ` ${enemy.name}の「道連れの一撃」！${attacker.name}に${counterDmg}の反撃ダメージ！`;
+        extraLog += ` ${enemy.name}の反撃で${attacker.name}に${counterDmg}のダメージ。`;
       }
 
       return { dmg, extraLog };
@@ -2111,25 +2045,23 @@
         };
       });
 
-      const introList = enemies
-        .map((e) => `${e.name}（${e.category}／特性：${e.traitName} - ${e.traitDesc}）`)
-        .join("\n");
+      const introList = enemies.map((e) => `${e.name}（${e.category}／${e.traitName}）`).join("\n");
 
       if (encounterType === "ambush_win") {
         renderScreen(
-          `敵を先に発見した！\n${introList}\n\nどう動く？`,
+          `待ち伏せ\n${introList}`,
           [
             {
-              label: "待ち伏せ攻撃（先制で全員が攻撃）",
+              label: "待ち伏せ攻撃",
               onSelect: () => {
-                let log = "待ち伏せ成功！先制攻撃を仕掛けた。\n";
+                let log = "";
                 state.party.forEach((p) => {
                   if (p.hp <= 0) return;
                   const target = state.battle.enemies.find((e) => e.hp > 0);
                   if (!target) return;
                   const raw = calcPhysicalDamage(getEffectiveStats(p, state.party).atk, target.def, 1.15);
                   const res = applyDamageToEnemy(target, raw, false, p);
-                  log += `${p.name}の先制攻撃で${target.name}に${res.dmg}のダメージ！${res.extraLog}\n`;
+                  log += `${p.name}が${target.name}に${res.dmg}のダメージ。${res.extraLog}\n`;
                 });
                 state.battle.encounterType = "normal";
                 if (checkPartyWiped(log.trim())) return;
@@ -2138,13 +2070,13 @@
               }
             },
             {
-              label: "罠を仕掛ける（敵全体にダメージ）",
+              label: "罠を仕掛ける",
               onSelect: () => {
-                let log = "坑道の罠を作動させた！\n";
+                let log = "";
                 state.battle.enemies.forEach((e) => {
                   const trapDmg = 18 + state.floor * 4;
                   const res = applyDamageToEnemy(e, trapDmg, true, null);
-                  log += `${e.name}に${res.dmg}のダメージ！${res.extraLog}\n`;
+                  log += `${e.name}に${res.dmg}のダメージ。${res.extraLog}\n`;
                 });
                 state.battle.encounterType = "normal";
                 if (checkEnemiesDefeated(log.trim())) return;
@@ -2152,16 +2084,16 @@
               }
             },
             {
-              label: "やり過ごす（戦闘を回避して探索に戻る）",
+              label: "やり過ごす",
               onSelect: () => {
                 state.battle = null;
-                renderExplore("気配を殺してやり過ごし、戦闘を回避した。");
+                renderExplore("戦闘を回避した。");
               }
             }
           ],
           "",
-          `戦闘：第${state.battle.turn}ターン（先制発見）`,
-          "先制対応から行動を選択してください",
+          `戦闘：第${state.battle.turn}ターン`,
+          "選択してください",
           true
         );
         return;
@@ -2169,8 +2101,8 @@
 
       const startHeader =
         encounterType === "ambush_lose"
-          ? `敵から奇襲を受けた！最初のターンは咄嗟の防御か回避のみ選択可能。\n${introList}`
-          : `敵と遭遇した！\n${introList}`;
+          ? `奇襲を受けた\n${introList}`
+          : `敵と遭遇\n${introList}`;
 
       beginTurn(startHeader, true);
     }
@@ -2181,9 +2113,7 @@
 
       if (b.turn >= 10) {
         state.battle = null;
-        renderExplore(
-          `${introMsg ? introMsg + "\n\n" : ""}戦闘が10ターンに達した。双方とも消耗し、相引きとなった。`
-        );
+        renderExplore(`${introMsg ? introMsg + "\n\n" : ""}10ターン経過し、引き分けとなった。`);
         return;
       }
 
@@ -2203,10 +2133,10 @@
             b.enemies.forEach((e) => {
               if (e.hp > 0) e.stunned = true;
             });
-            log += `${p.name}のヒステリーが爆発し、敵全体が行動不能になった！\n`;
+            log += `${p.name}のヒステリーで敵全体が行動不能。\n`;
           } else {
             b.allyStunned = true;
-            log += `${p.name}のヒステリーが爆発し、味方全体が行動不能になった！\n`;
+            log += `${p.name}のヒステリーで味方全体が行動不能。\n`;
           }
         }
       });
@@ -2220,7 +2150,7 @@
           if (p.poisoned) {
             const pDmg = Math.max(5, Math.floor(p.baseMaxHp * 0.1));
             p.hp = Math.max(0, p.hp - pDmg);
-            log += `${p.name}は毒により${p.hp <= 0 ? pDmg + "のダメージを受け戦闘不能になった" : pDmg + "のダメージ"}。\n`;
+            log += `${p.name}に毒ダメージ${pDmg}。${p.hp <= 0 ? "戦闘不能。" : ""}\n`;
           }
         }
       });
@@ -2228,7 +2158,7 @@
       if (checkPartyWiped(log.trim())) return;
 
       if (b.allyStunned) {
-        executeEnemyPhase(`${log.trim()}\n味方は行動不能のため動けない！`);
+        executeEnemyPhase(`${log.trim()}\n味方は行動不能。`);
         return;
       }
 
@@ -2237,7 +2167,7 @@
         let skipMsg = log.trim();
         if (hero && hero.hp > 0 && hero.stunned) {
           hero.stunned = false;
-          skipMsg += `${skipMsg ? "\n" : ""}${hero.name}は行動不能から回復したが、このターンは動けない。`;
+          skipMsg += `${skipMsg ? "\n" : ""}${hero.name}は行動不能。`;
         }
         const aiLog = executeCompanionsAI(skipMsg);
         if (checkPartyWiped(aiLog)) return;
@@ -2271,24 +2201,18 @@
       const enemySummary = b.enemies
         .map((e) => {
           if (e.hp <= 0) return `${e.name}（撃破）`;
-          const mark = targetEnemy && e.id === targetEnemy.id ? "【狙い中】" : "";
-          return `${mark}${e.name}[${e.category}/${e.traitName}]（HP ${e.hp}/${e.maxHp}${e.observed ? "・隙発見済" : ""}）`;
+          const mark = targetEnemy && e.id === targetEnemy.id ? "【対象】" : "";
+          return `${mark}${e.name}（HP ${e.hp}/${e.maxHp}${e.observed ? "・隙" : ""}）`;
         })
         .join(" / ");
 
-      const companionsInfo =
-        state.party.length > 1
-          ? `仲間メンバー（自動行動）：` +
-            state.party
-              .slice(1)
-              .map((m) => `${m.name}[${JOBS[m.jobKey].name}/${m.trait}]`)
-              .join("、")
-          : "仲間メンバー：なし（ソロ）";
+      const companionCount = state.party.slice(1).length;
+      const companionLine = companionCount > 0 ? `\n仲間メンバー（自動行動）：${companionCount}名` : "";
 
       const text = [
-        logSoFar ? logSoFar : `第${b.turn}ターン目`,
-        `敵状況：${enemySummary}`,
-        `主人公コマンド：${hero.name}（${job.name}／SP ${hero.sp}／スキルCD ${hero.skillCd}）\n${companionsInfo}`
+        logSoFar ? logSoFar : `第${b.turn}ターン`,
+        `敵：${enemySummary}`,
+        `${hero.name}（${job.name}／SP ${hero.sp}／CD ${hero.skillCd}）${companionLine}`
       ].join("\n\n");
 
       let choices = [];
@@ -2296,37 +2220,35 @@
       if (isAmbushedFirstTurn) {
         choices = [
           {
-            label: "咄嗟の防御（このターンの被ダメージ大幅軽減）",
+            label: "防御する",
             onSelect: () => {
               b.charStates[hero.id].stance = "full_guard";
-              finishHeroTurnAndRunAllies(`${hero.name}は咄嗟に身を守った。`);
+              finishHeroTurnAndRunAllies(`${hero.name}は防御した。`);
             }
           },
           {
-            label: "回避に専念する（このターンの回避率大幅アップ）",
+            label: "回避する",
             onSelect: () => {
               b.charStates[hero.id].stance = "shadow_clone";
-              finishHeroTurnAndRunAllies(`${hero.name}は素早く身をかわす体勢をとった。`);
+              finishHeroTurnAndRunAllies(`${hero.name}は回避に備えた。`);
             }
           }
         ];
       } else {
         const canAimOpening = Boolean(targetEnemy && targetEnemy.observed);
         const skillReady = hero.sp >= job.skill.spCost && hero.skillCd === 0;
-        let skillLabel = `${job.skill.name}（${job.skill.desc}）`;
+        let skillLabel = job.skill.name;
         if (hero.skillCd > 0) {
-          skillLabel = `${job.skill.name}（再使用まであと${hero.skillCd}ターン）`;
+          skillLabel = `${job.skill.name}（CD ${hero.skillCd}）`;
         } else if (hero.sp < job.skill.spCost) {
-          skillLabel = `${job.skill.name}（SP不足：あと${job.skill.spCost - hero.sp}SP必要）`;
+          skillLabel = `${job.skill.name}（SP不足 ${hero.sp}/${job.skill.spCost}）`;
         } else {
-          skillLabel = `${job.skill.name}（消費${job.skill.spCost}SP・${job.skill.desc}）`;
+          skillLabel = `${job.skill.name}（SP ${job.skill.spCost}）`;
         }
 
         choices = [
           {
-            label: canAimOpening
-              ? `隙を狙って攻撃（${targetEnemy.name}の隙を突いて大ダメージ）`
-              : `敵を観察（${targetEnemy.name}の癖や隙を探す）`,
+            label: canAimOpening ? `隙を突く（${targetEnemy.name}）` : `観察する（${targetEnemy.name}）`,
             onSelect: () => {
               if (!targetEnemy) return;
               hero.sp = Math.min(100, hero.sp + 10);
@@ -2335,21 +2257,21 @@
                 b.charStates[hero.id].critNext = false;
                 const raw = calcPhysicalDamage(eff.atk, targetEnemy.def, mult);
                 const res = applyDamageToEnemy(targetEnemy, raw, false, hero);
-                const msg = `${hero.name}は${targetEnemy.name}の隙を狙って攻撃し、${res.dmg}のダメージを与えた！${res.extraLog}`;
+                const msg = `${hero.name}が${targetEnemy.name}の隙を突き${res.dmg}のダメージ。${res.extraLog}`;
                 finishHeroTurnAndRunAllies(msg);
               } else {
                 const observeRate = targetEnemy.traitId === "hard_to_observe" ? 0.45 : 0.72;
                 if (Math.random() < observeRate) {
                   targetEnemy.observed = true;
-                  finishHeroTurnAndRunAllies(`${hero.name}は${targetEnemy.name}を観察し、攻撃の隙を見抜いた！次の行動で隙を狙える。`);
+                  finishHeroTurnAndRunAllies(`${hero.name}は${targetEnemy.name}の隙を見抜いた。`);
                 } else {
-                  finishHeroTurnAndRunAllies(`${hero.name}は${targetEnemy.name}を観察したが、まだ隙をつかめない。`);
+                  finishHeroTurnAndRunAllies(`${hero.name}は${targetEnemy.name}を観察した。`);
                 }
               }
             }
           },
           {
-            label: `積極的に攻撃（${targetEnemy.name}へ与ダメ増／被ダメ増）`,
+            label: `攻撃する（${targetEnemy.name}）`,
             onSelect: () => {
               if (!targetEnemy) return;
               hero.sp = Math.min(100, hero.sp + 10);
@@ -2372,21 +2294,21 @@
               }
               const msg =
                 total > 0
-                  ? `${hero.name}が積極的に攻め込み、${targetEnemy.name}に${total}のダメージ！${extraLogs}`
-                  : `${hero.name}は積極的に攻め込んだが、${targetEnemy.name}にかわされた！`;
+                  ? `${hero.name}が${targetEnemy.name}に${total}のダメージ。${extraLogs}`
+                  : `${hero.name}の攻撃は${targetEnemy.name}にかわされた。`;
               finishHeroTurnAndRunAllies(msg);
             }
           },
           {
-            label: "守備を優先し、隙をついて反撃（被ダメ大幅減・観察済みなら好打）",
+            label: "守備・反撃",
             onSelect: () => {
               hero.sp = Math.min(100, hero.sp + 10);
               b.charStates[hero.id].stance = "guard_counter";
-              let msg = `${hero.name}は守備を固め、反撃の態勢をとった。`;
+              let msg = `${hero.name}は守備と反撃の態勢をとった。`;
               if (targetEnemy && targetEnemy.observed) {
                 const raw = calcPhysicalDamage(eff.atk, targetEnemy.def, 1.15);
                 const res = applyDamageToEnemy(targetEnemy, raw, false, hero);
-                msg += ` 見抜いていた隙を突き、${targetEnemy.name}に${res.dmg}のダメージ！${res.extraLog}`;
+                msg += ` ${targetEnemy.name}に${res.dmg}のダメージ。${res.extraLog}`;
               }
               finishHeroTurnAndRunAllies(msg);
             }
@@ -2403,18 +2325,18 @@
 
         if (aliveEnemies.length >= 2) {
           choices.push({
-            label: `攻撃対象を切り替える（現在：${targetEnemy.name}）`,
+            label: `対象変更（現在：${targetEnemy.name}）`,
             onSelect: () => {
               const curIdx = aliveEnemies.findIndex((e) => e.id === targetEnemy.id);
               const nextEnemy = aliveEnemies[(curIdx + 1) % aliveEnemies.length];
               b.selectedEnemyId = nextEnemy.id;
-              renderHeroCommandScreen(`攻撃対象を「${nextEnemy.name}」に切り替えた。`, true);
+              renderHeroCommandScreen(`対象を${nextEnemy.name}に変更。`, true);
             }
           });
         }
 
         choices.push({
-          label: "逃げる（成功時は戦闘終了・到達度-1または-1.5）",
+          label: "逃げる",
           disabled: b.forceBoss,
           onSelect: () => {
             if (Math.random() < 0.75) {
@@ -2422,12 +2344,12 @@
               state.progress = Math.max(0, Number((state.progress - loss).toFixed(1)));
               state.battle = null;
               if (state.progress <= 0) {
-                showTown("敵から逃げ切り、黒鉄の街への通路まで戻って拠点へ帰還した！");
+                showTown("黒鉄の街へ帰還した。");
               } else {
-                renderExplore(`敵から距離を取って逃げ切った！撤退により到達度が${loss}下がった。`);
+                renderExplore(`逃げ切った（到達度 ${state.progress}）。`);
               }
             } else {
-              finishHeroTurnAndRunAllies(`${hero.name}は逃げようとしたが、回り込まれてしまった！`);
+              finishHeroTurnAndRunAllies(`${hero.name}は逃げられなかった。`);
             }
           }
         });
@@ -2438,7 +2360,7 @@
         choices,
         "",
         `戦闘：第${b.turn}ターン`,
-        `${hero.name}の行動を選択してください`,
+        "行動を選択してください",
         focusLog
       );
     }
@@ -2452,24 +2374,24 @@
       let msg = "";
       if (actor.jobKey === "attacker") {
         b.charStates[actor.id].critNext = true;
-        msg = `${actor.name}は「会心の一撃」を構えた！次の攻撃が大ダメージになる。`;
+        msg = `${actor.name}の${job.skill.name}。`;
       } else if (actor.jobKey === "tank") {
         b.charStates[actor.id].stance = "full_guard";
-        msg = `${actor.name}は「完全防御」を発動！このターンの敵攻撃終了までダメージを大幅に軽減する。`;
+        msg = `${actor.name}の${job.skill.name}。`;
       } else if (actor.jobKey === "balanced") {
         b.charStates[actor.id].stance = "counter";
-        msg = `${actor.name}は「カウンターアタック」の構えをとった！`;
+        msg = `${actor.name}の${job.skill.name}。`;
       } else if (actor.jobKey === "mage") {
-        msg = `${actor.name}が「波動魔術」を放った！ `;
+        msg = `${actor.name}の${job.skill.name}。`;
         b.enemies.forEach((e) => {
           if (e.hp > 0) {
             const raw = calcMagicDamage(eff.mag, e.def, 1.8);
             const res = applyDamageToEnemy(e, raw, true, actor);
-            msg += `${e.name}に${res.dmg}の魔術ダメージ！${res.extraLog} `;
+            msg += ` ${e.name}に${res.dmg}。${res.extraLog}`;
           }
         });
       } else if (actor.jobKey === "healer") {
-        msg = `${actor.name}が「完全回復」を唱えた！味方全体のHPと状態異常が回復した。`;
+        msg = `${actor.name}の${job.skill.name}。`;
         state.party.forEach((p) => {
           if (p.hp > 0) {
             const pEff = getEffectiveStats(p, state.party);
@@ -2492,7 +2414,7 @@
             extra += res.extraLog;
           }
         }
-        msg = `${actor.name}は「分身の術」を発動！95%回避態勢に入り、分身連撃で合計${total}のダメージを与えた！${extra}`;
+        msg = `${actor.name}の${job.skill.name}で${total}のダメージ。${extra}`;
       }
       return msg.trim();
     }
@@ -2521,7 +2443,7 @@
 
         if (ally.stunned) {
           ally.stunned = false;
-          log += `${ally.name}は行動不能から回復したが、このターンは動けない。\n`;
+          log += `${ally.name}は行動不能。\n`;
           continue;
         }
 
@@ -2531,10 +2453,10 @@
         if (isAmbushedFirstTurn) {
           if (ally.jobKey === "evader" || ally.trait === "心配性") {
             b.charStates[ally.id].stance = "shadow_clone";
-            log += `${ally.name}（AI）は奇襲に反応して回避に専念した。\n`;
+            log += `${ally.name}は回避。\n`;
           } else {
             b.charStates[ally.id].stance = "full_guard";
-            log += `${ally.name}（AI）は奇襲に備えて咄嗟に防御した。\n`;
+            log += `${ally.name}は防御。\n`;
           }
           continue;
         }
@@ -2578,13 +2500,13 @@
 
         if (ally.trait === "心配性" && hpRatio < 0.6) {
           b.charStates[ally.id].stance = "guard_counter";
-          log += `${ally.name}は慎重に守備を固め、反撃の態勢をとった。\n`;
+          log += `${ally.name}は守備。\n`;
           continue;
         }
 
         if (ally.jobKey === "tank" && hpRatio < 0.5) {
           b.charStates[ally.id].stance = "guard_counter";
-          log += `${ally.name}は盾を構えて守備を優先した。\n`;
+          log += `${ally.name}は守備。\n`;
           continue;
         }
 
@@ -2593,20 +2515,20 @@
           b.charStates[ally.id].critNext = false;
           const raw = calcPhysicalDamage(eff.atk, target.def, mult);
           const res = applyDamageToEnemy(target, raw, false, ally);
-          log += `${ally.name}は${target.name}の隙を突いて攻撃し、${res.dmg}のダメージ！${res.extraLog}\n`;
+          log += `${ally.name}が${target.name}に${res.dmg}。${res.extraLog}\n`;
         } else if ((ally.jobKey === "healer" || ally.jobKey === "balanced" || ally.trait === "バランス型") && Math.random() < 0.45) {
           const observeRate = target.traitId === "hard_to_observe" ? 0.45 : 0.72;
           if (Math.random() < observeRate) {
             target.observed = true;
-            log += `${ally.name}は${target.name}の動きを観察し、隙を見抜いた！\n`;
+            log += `${ally.name}が${target.name}の隙を見抜いた。\n`;
           } else {
-            log += `${ally.name}は${target.name}を観察して様子をうかがった。\n`;
+            log += `${ally.name}が${target.name}を観察。\n`;
           }
         } else {
           if (ally.jobKey === "mage") {
             const raw = calcMagicDamage(eff.mag, target.def, 1.15);
             const res = applyDamageToEnemy(target, raw, true, ally);
-            log += `${ally.name}が魔術弾を放ち、${target.name}に${res.dmg}のダメージ！${res.extraLog}\n`;
+            log += `${ally.name}が${target.name}に${res.dmg}。${res.extraLog}\n`;
           } else {
             b.charStates[ally.id].stance = "aggressive";
             const hits = ally.jobKey === "attacker" ? 2 : 1;
@@ -2625,8 +2547,8 @@
             }
             log +=
               total > 0
-                ? `${ally.name}が${target.name}に攻撃し、${total}のダメージ！${extraLogs}\n`
-                : `${ally.name}の攻撃は${target.name}にかわされた！\n`;
+                ? `${ally.name}が${target.name}に${total}。${extraLogs}\n`
+                : `${ally.name}は外れた。\n`;
           }
         }
       }
@@ -2651,13 +2573,13 @@
 
     function executeEnemyPhase(logSoFar) {
       const b = state.battle;
-      let log = logSoFar ? `${logSoFar}\n\n【敵の行動】\n` : "【敵の行動】\n";
+      let log = logSoFar ? `${logSoFar}\n\n【敵】\n` : "【敵】\n";
       const aliveEnemiesCount = b.enemies.filter((e) => e.hp > 0).length;
 
       b.enemies.forEach((enemy) => {
         if (enemy.hp <= 0) return;
         if (enemy.stunned) {
-          log += `${enemy.name}は行動不能で動けない。\n`;
+          log += `${enemy.name}は行動不能。\n`;
           return;
         }
 
@@ -2665,7 +2587,7 @@
           b.enemies.forEach((other) => {
             other.observed = false;
           });
-          log += `${enemy.name}の「偽りの後光」が輝き、見抜いていた隙がかき消された！\n`;
+          log += `${enemy.name}で隙が消えた。\n`;
         }
 
         const isAoeTrait =
@@ -2675,7 +2597,7 @@
           (enemy.traitId === "abyss_god" && Math.random() < 0.45);
 
         if (isAoeTrait) {
-          log += `${enemy.name}の「${enemy.traitName}」が味方全体を襲う！\n`;
+          log += `${enemy.name}の全体攻撃。\n`;
           state.party.forEach((p) => {
             if (p.hp <= 0) return;
             const pEff = getEffectiveStats(p, state.party);
@@ -2689,7 +2611,7 @@
             if ((enemy.traitId === "dark_wave" || enemy.traitId === "abyss_god") && Math.random() < 0.25 && p.hp > 0) {
               p.poisoned = true;
             }
-            log += `  ${p.name}に${dmg}のダメージ！${p.hp <= 0 ? ` ${p.name}は戦闘不能になった！` : ""}\n`;
+            log += `  ${p.name}に${dmg}。${p.hp <= 0 ? "戦闘不能。" : ""}\n`;
           });
         } else {
           const target = chooseTargetByHate();
@@ -2697,13 +2619,13 @@
           const st = b.charStates[target.id] || { stance: "normal" };
 
           if (st.stance === "shadow_clone" && Math.random() < 0.95) {
-            log += `${enemy.name}の攻撃を${target.name}が分身でかわした！\n`;
+            log += `${target.name}が回避。\n`;
             return;
           }
 
           const hitChance = Math.max(15, 95 - tEff.eva);
           if (Math.random() * 100 > hitChance) {
-            log += `${enemy.name}の攻撃を${target.name}が回避した！\n`;
+            log += `${target.name}が回避。\n`;
             return;
           }
 
@@ -2720,55 +2642,50 @@
           if (enemy.traitId === "fierce_charge" && st.stance === "normal") {
             mult *= 1.25;
           }
-          let critText = "";
           if (enemy.traitId === "crit_strike" && Math.random() < 0.25) {
             mult *= 1.5;
-            critText = "（急所に命中！）";
           }
 
           const effectiveDef = enemy.traitId === "pierce_light" ? Math.floor(tEff.def * 0.5) : tEff.def;
           const dmg = calcPhysicalDamage(effEnemyAtk, effectiveDef, mult);
           target.hp = Math.max(0, target.hp - dmg);
           target.sp = Math.min(100, target.sp + 15);
-          log += `${enemy.name}が${target.name}を攻撃し、${dmg}のダメージ！${critText}${target.hp <= 0 ? ` ${target.name}は戦闘不能になった！` : ""}\n`;
+          log += `${enemy.name}が${target.name}に${dmg}。${target.hp <= 0 ? "戦闘不能。" : ""}\n`;
 
           if (target.hp > 0) {
             if (enemy.traitId === "steal_gold" && state.gold > 0) {
               const stolen = Math.min(state.gold, 15 + state.floor * 5);
               state.gold -= stolen;
-              log += `  ${enemy.name}に所持金を ${stolen} G奪われた！\n`;
+              log += `  ${stolen} G奪われた。\n`;
             }
             if ((enemy.traitId === "venom_fang" || enemy.traitId === "curse_miasma") && !target.poisoned && Math.random() < 0.4) {
               target.poisoned = true;
-              log += `  ${target.name}は毒に侵された！\n`;
+              log += `  ${target.name}は毒状態。\n`;
             }
             if (enemy.traitId === "sonic_drain" || enemy.traitId === "mind_corrupt") {
               target.sp = Math.max(0, target.sp - 15);
-              log += `  ${target.name}のSPが15削られた！\n`;
             }
             if (enemy.traitId === "petrify_gaze" && Math.random() < 0.25) {
               target.stunned = true;
-              log += `  ${target.name}は石化の睨みを受け、次の行動が封じられた！\n`;
+              log += `  ${target.name}は行動不能。\n`;
             }
           }
 
           if (enemy.traitId === "life_drain") {
             const heal = Math.max(5, Math.floor(dmg * 0.4));
             enemy.hp = Math.min(enemy.maxHp, enemy.hp + heal);
-            log += `  ${enemy.name}は魔力を吸収しHPを${heal}回復した。\n`;
           }
 
           if (st.stance === "counter" && enemy.hp > 0 && target.hp > 0) {
             const rawCounter = calcPhysicalDamage(tEff.atk, enemy.def, 1.35);
             const cRes = applyDamageToEnemy(enemy, rawCounter, false, target);
-            log += `${target.name}のカウンターアタック！${enemy.name}に${cRes.dmg}の反撃ダメージ！${cRes.extraLog}\n`;
+            log += `${target.name}の反撃で${enemy.name}に${cRes.dmg}。${cRes.extraLog}\n`;
           }
         }
 
         if (enemy.hp > 0 && (enemy.traitId === "regen_body" || enemy.traitId === "abyss_god")) {
           const regen = enemy.traitId === "abyss_god" ? 18 : 12;
           enemy.hp = Math.min(enemy.maxHp, enemy.hp + regen);
-          log += `${enemy.name}の肉体が蠢き、HPが${regen}再生した。\n`;
         }
       });
 
@@ -2795,11 +2712,11 @@
           });
           state.screen = "CLEAR";
           renderScreen(
-            `${msg ? msg + "\n\n" : ""}奈落の深淵神・ルインを打ち倒した！黒鉄大坑道の異変は静まり、炭鉱事故の真相に光が差す。${rewardGold} Gを獲得。ザ・ダークマイン踏破おめでとうございます！`,
+            `${msg ? msg + "\n\n" : ""}深淵神ルインを撃破。${rewardGold} G獲得。`,
             [{ label: "タイトル画面へ戻る", onSelect: showTitle }],
             "",
-            "最深部クリア",
-            "タイトル画面へ戻るを選択してください",
+            "クリア",
+            "選択してください",
             true
           );
           return true;
@@ -2808,7 +2725,7 @@
         soundEngine.playVictoryFanfare(false, () => {
           if (state.screen === "EXPLORE") soundEngine.setTheme("tutorial");
         });
-        renderExplore(`${msg ? msg + "\n\n" : ""}戦闘に勝利した！${rewardGold} Gを獲得。`);
+        renderExplore(`${msg ? msg + "\n\n" : ""}勝利（${rewardGold} G獲得）。`);
         els.logBox.focus();
         return true;
       }
@@ -2823,7 +2740,7 @@
 
         const hasCp = Boolean(state.checkpoint);
         const hasSave = Boolean(localStorage.getItem(SAVE_KEY));
-        const text = `${msg ? msg + "\n\n" : ""}パーティー全員が戦闘不能になった……ゲームオーバー。`;
+        const text = `${msg ? msg + "\n\n" : ""}全滅。`;
         const choices = [];
         if (hasCp) {
           choices.push({
@@ -2835,13 +2752,13 @@
               state.gold = cp.gold;
               state.items = { ...cp.items };
               state.party = JSON.parse(JSON.stringify(cp.party));
-              renderExplore("チェックポイントから再開した。");
+              renderExplore("チェックポイントから再開。");
             }
           });
         }
         if (hasSave) {
           choices.push({
-            label: "前回のセーブデータから再開する",
+            label: "セーブデータから再開する",
             onSelect: loadGame
           });
         }
@@ -2850,7 +2767,7 @@
           onSelect: showTitle
         });
 
-        renderScreen(text, choices, "", "ゲームオーバー", "再開またはタイトルへ戻るから行動を選択してください", true);
+        renderScreen(text, choices, "", "ゲームオーバー", "選択してください", true);
         return true;
       }
       return false;
