@@ -559,8 +559,6 @@
       { floor: 9, reqProgress: 90, name: "地下9階：封印の奈落（最深部）" }
     ];
 
-    // 敵の強さ（HP・攻・守・ボス/中ボス）に比例させた経験値設計
-    // 雑魚敵は極めて少なく（2〜18）、中ボス・ボスほど大きく獲得できるよう調整
     const ENEMY_TEMPLATES = [
       { name: "はぐれ盗賊", category: "人間系", minF: 1, maxF: 2, hp: 12, atk: 4, def: 1, eva: 10, gold: 45, exp: 2, traitName: "急所狙い", traitId: "crit_strike" },
       { name: "武装略奪者", category: "人間系", minF: 2, maxF: 4, hp: 20, atk: 6, def: 3, eva: 8, gold: 85, exp: 4, traitName: "金品強奪", traitId: "steal_gold" },
@@ -763,7 +761,7 @@
         osc.type = oscType;
         osc.frequency.setValueAtTime(midiToFreq(midi), now);
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(scaledGain, now + 0.015);
+        gain.gain.linearRampToValueAtTime(scaledGain, now + 0.02);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
         osc.connect(gain);
         gain.connect(audioCtx.destination);
@@ -771,63 +769,62 @@
         osc.stop(now + duration + 0.02);
       }
 
-      function triggerViolinNote(midi, duration = 0.9, gainPeak = 0.022, delay = 0) {
+      // レガート奏法：なめらかなアタックとリリースで音と音の継ぎ目をつなぐ
+      function triggerLegatoNote(midi, duration = 1.4, oscType = "sine", gainPeak = 0.022, delay = 0) {
         if (!bgmOn) return;
         ensureAudio();
         if (!audioCtx || !midi) return;
-        const scaledGain = Math.min(0.22, gainPeak * getVolumeScale());
+        const scaledGain = Math.min(0.24, gainPeak * getVolumeScale());
         const now = audioCtx.currentTime + delay;
-        const baseFreq = midiToFreq(midi);
+        const freq = midiToFreq(midi);
 
-        const oscMain = audioCtx.createOscillator();
-        const oscSoft = audioCtx.createOscillator();
+        const osc = audioCtx.createOscillator();
+        const soft = audioCtx.createOscillator();
+        const softGain = audioCtx.createGain();
         const filter = audioCtx.createBiquadFilter();
-        const vibOsc = audioCtx.createOscillator();
-        const vibGain = audioCtx.createGain();
         const gain = audioCtx.createGain();
 
-        oscMain.type = "triangle";
-        oscSoft.type = "sawtooth";
-        oscMain.frequency.setValueAtTime(baseFreq, now);
-        oscSoft.frequency.setValueAtTime(baseFreq, now);
+        osc.type = oscType;
+        osc.frequency.setValueAtTime(freq, now);
 
-        vibOsc.type = "sine";
-        vibOsc.frequency.setValueAtTime(4.5, now);
-        vibGain.gain.setValueAtTime(0.0001, now);
-        vibGain.gain.linearRampToValueAtTime(baseFreq * 0.007, now + Math.min(0.4, duration * 0.5));
-        vibOsc.connect(vibGain);
-        vibGain.connect(oscMain.frequency);
-        vibGain.connect(oscSoft.frequency);
+        soft.type = "sine";
+        soft.frequency.setValueAtTime(freq, now);
+        softGain.gain.setValueAtTime(0.35, now);
 
         filter.type = "lowpass";
-        filter.Q.setValueAtTime(1.4, now);
-        filter.frequency.setValueAtTime(baseFreq * 1.4, now);
-        filter.frequency.linearRampToValueAtTime(baseFreq * 2.5, now + Math.min(0.32, duration * 0.4));
-        filter.frequency.exponentialRampToValueAtTime(baseFreq * 1.2, now + duration);
+        filter.Q.setValueAtTime(1.1, now);
+        filter.frequency.setValueAtTime(freq * 1.5, now);
+        filter.frequency.linearRampToValueAtTime(freq * 2.2, now + Math.min(0.45, duration * 0.35));
+        filter.frequency.exponentialRampToValueAtTime(freq * 1.15, now + duration);
 
-        const attackTime = Math.min(0.26, duration * 0.32);
+        const attack = Math.min(0.28, duration * 0.25);
+        const release = Math.min(0.45, duration * 0.35);
+        const sustainEnd = Math.max(attack + 0.05, duration - release);
+
         gain.gain.setValueAtTime(0.0001, now);
-        gain.gain.linearRampToValueAtTime(scaledGain, now + attackTime);
-        gain.gain.setValueAtTime(scaledGain * 0.78, now + Math.max(attackTime + 0.02, duration * 0.68));
+        gain.gain.linearRampToValueAtTime(scaledGain, now + attack);
+        gain.gain.setValueAtTime(scaledGain * 0.85, now + sustainEnd);
         gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
 
-        const softGain = audioCtx.createGain();
-        softGain.gain.setValueAtTime(0.32, now);
-
-        oscMain.connect(filter);
-        oscSoft.connect(softGain);
+        osc.connect(filter);
+        soft.connect(softGain);
         softGain.connect(filter);
         filter.connect(gain);
         gain.connect(audioCtx.destination);
 
-        oscMain.start(now);
-        oscSoft.start(now);
-        vibOsc.start(now);
+        osc.start(now);
+        soft.start(now);
+        const stopAt = now + duration + 0.05;
+        osc.stop(stopAt);
+        soft.stop(stopAt);
+      }
 
-        const stopAt = now + duration + 0.04;
-        oscMain.stop(stopAt);
-        oscSoft.stop(stopAt);
-        vibOsc.stop(stopAt);
+      // 和音（コード）を響かせる
+      function triggerChord(midis, duration = 2.0, oscType = "sine", gainPeak = 0.015, delay = 0) {
+        if (!bgmOn || !Array.isArray(midis) || midis.length === 0) return;
+        midis.forEach((m, idx) => {
+          triggerLegatoNote(m, duration, oscType, gainPeak, delay + idx * 0.035);
+        });
       }
 
       function triggerPercussion(type = "anvil", gainPeak = 0.025, delay = 0, forceSe = false) {
@@ -1069,8 +1066,7 @@
       }
 
       // タイトルBGM（440ms * 108ステップ = 47.52秒ループ）
-      // ベースの音色（sine/triangleの低音）とリズム（4拍/8拍の重厚な脈動）は維持し、
-      // メロディーに「起（0..27）・承（28..55）・転（56..83）・結（84..107）」の明確な起承転結と強弱のメリハリを付与
+      // ベースの音色・リズムは維持しつつ、「転」から「結」にかけての和音の響きと転調感を強め荘厳さを演出
       function emitTitleBass(pos) {
         const bassBars = [38, 38, 41, 43, 45, 43, 36, 38];
         const barIdx = Math.floor(pos / 12) % bassBars.length;
@@ -1092,71 +1088,87 @@
         emitTitleBass(pos);
 
         if (pos < 28) {
-          // 【起】静かな坑道の夜明け・主題の提示（控えめ・余白多め）
-          const kiMel = [
-            { at: 2, m: 62, d: 0.9, g: 0.020 },
-            { at: 6, m: 65, d: 0.8, g: 0.021 },
-            { at: 10, m: 69, d: 1.2, g: 0.023 },
-            { at: 16, m: 67, d: 0.8, g: 0.020 },
-            { at: 20, m: 65, d: 0.8, g: 0.021 },
-            { at: 24, m: 64, d: 1.3, g: 0.022 }
+          // 【起】静かな坑道の夜明け：途切れず流れる主題と澄んだ三和音
+          const kiStream = [
+            { at: 0, m: 62, d: 1.85, g: 0.021 },
+            { at: 4, m: 65, d: 1.85, g: 0.022 },
+            { at: 8, m: 69, d: 2.25, g: 0.024 },
+            { at: 13, m: 67, d: 1.85, g: 0.021 },
+            { at: 17, m: 65, d: 1.85, g: 0.022 },
+            { at: 21, m: 64, d: 2.65, g: 0.023 }
           ];
-          const hit = kiMel.find((n) => n.at === pos);
-          if (hit) triggerNote(hit.m, hit.d, "sine", hit.g);
-          if (pos === 12) triggerViolinNote(74, 1.3, 0.015);
+          const hit = kiStream.find((n) => n.at === pos);
+          if (hit) triggerLegatoNote(hit.m, hit.d, "sine", hit.g);
+
+          if (pos === 0) triggerChord([62, 65, 69], 3.8, "sine", 0.012);
+          if (pos === 12) triggerChord([60, 64, 67], 3.8, "sine", 0.013);
         } else if (pos < 56) {
-          // 【承】力強く歩みを進める展開・対旋律と弦の広がり
+          // 【承】力強く歩みを進める展開：滑らかな旋律線と広がりのある和音
           const rel = pos - 28;
-          const shoMel = [
-            { at: 0, m: 74, d: 0.7, g: 0.026 },
-            { at: 3, m: 72, d: 0.6, g: 0.024 },
-            { at: 6, m: 69, d: 0.9, g: 0.025 },
-            { at: 10, m: 72, d: 0.7, g: 0.026 },
-            { at: 13, m: 76, d: 1.0, g: 0.028 },
-            { at: 18, m: 74, d: 0.7, g: 0.025 },
-            { at: 21, m: 72, d: 0.7, g: 0.024 },
-            { at: 24, m: 69, d: 1.2, g: 0.025 }
+          const shoStream = [
+            { at: 0, m: 74, d: 1.55, g: 0.025 },
+            { at: 3, m: 72, d: 1.55, g: 0.024 },
+            { at: 6, m: 69, d: 1.95, g: 0.026 },
+            { at: 10, m: 72, d: 1.55, g: 0.025 },
+            { at: 13, m: 76, d: 2.25, g: 0.028 },
+            { at: 18, m: 74, d: 1.55, g: 0.025 },
+            { at: 21, m: 72, d: 1.55, g: 0.024 },
+            { at: 24, m: 69, d: 2.15, g: 0.025 }
           ];
-          const hit = shoMel.find((n) => n.at === rel);
-          if (hit) {
-            triggerNote(hit.m, hit.d, "triangle", hit.g);
-            if (rel === 13) triggerViolinNote(81, 1.4, 0.021);
-          }
-          if (rel === 4) triggerViolinNote(77, 1.2, 0.018);
-          if (rel === 20) triggerViolinNote(76, 1.2, 0.018);
+          const hit = shoStream.find((n) => n.at === rel);
+          if (hit) triggerLegatoNote(hit.m, hit.d, "triangle", hit.g);
+
+          if (rel === 0) triggerChord([62, 65, 69, 74], 4.2, "sine", 0.014);
+          if (rel === 12) triggerChord([60, 64, 67, 72], 4.4, "sine", 0.015);
         } else if (pos < 84) {
-          // 【転】深淵の気配とドラマの頂点（半音・短音程の緊張と高揚）
+          // 【転】転調の緊張と荘厳な頂点：厚みを増した和音と堂々たるレガート旋律
           const rel = pos - 56;
-          const tenMel = [
-            { at: 0, m: 77, d: 0.65, g: 0.029 },
-            { at: 3, m: 76, d: 0.55, g: 0.028 },
-            { at: 6, m: 73, d: 0.85, g: 0.030 },
-            { at: 10, m: 79, d: 0.75, g: 0.031 },
-            { at: 14, m: 81, d: 1.15, g: 0.033 },
-            { at: 19, m: 79, d: 0.65, g: 0.029 },
-            { at: 22, m: 77, d: 0.65, g: 0.028 },
-            { at: 25, m: 76, d: 1.1, g: 0.027 }
+          const tenStream = [
+            { at: 0, m: 77, d: 1.65, g: 0.029 },
+            { at: 3, m: 76, d: 1.65, g: 0.028 },
+            { at: 6, m: 73, d: 2.05, g: 0.030 },
+            { at: 10, m: 79, d: 1.75, g: 0.031 },
+            { at: 13, m: 81, d: 2.65, g: 0.034 },
+            { at: 18, m: 79, d: 1.65, g: 0.029 },
+            { at: 21, m: 77, d: 1.65, g: 0.028 },
+            { at: 24, m: 76, d: 2.25, g: 0.028 }
           ];
-          const hit = tenMel.find((n) => n.at === rel);
-          if (hit) {
-            triggerNote(hit.m, hit.d, "triangle", hit.g);
-            if (rel === 14) triggerViolinNote(84, 1.5, 0.024);
+          const hit = tenStream.find((n) => n.at === rel);
+          if (hit) triggerLegatoNote(hit.m, hit.d, "triangle", hit.g);
+
+          if (rel === 0) {
+            triggerChord([65, 68, 72, 77], 4.6, "triangle", 0.017);
+            triggerChord([53, 60], 4.2, "sine", 0.014);
           }
-          if (rel === 1) triggerNote(65, 0.7, "sine", 0.018);
-          if (rel === 15) triggerNote(69, 0.8, "sine", 0.019);
+          if (rel === 7) {
+            triggerChord([63, 67, 70, 75, 79], 4.4, "triangle", 0.018);
+          }
+          if (rel === 13) {
+            triggerChord([62, 65, 69, 74, 77, 81], 5.2, "triangle", 0.020);
+            triggerChord([50, 57], 4.8, "sine", 0.015);
+          }
         } else {
-          // 【結】荘厳な収束と静寂への回帰
+          // 【結】荘厳な収束と深い余韻：重厚な和音から静謐な終止へ
           const rel = pos - 84;
-          const ketsuMel = [
-            { at: 0, m: 74, d: 1.1, g: 0.025 },
-            { at: 5, m: 69, d: 1.0, g: 0.022 },
-            { at: 10, m: 65, d: 1.1, g: 0.020 },
-            { at: 15, m: 64, d: 1.0, g: 0.018 },
-            { at: 19, m: 62, d: 2.0, g: 0.019 }
+          const ketsuStream = [
+            { at: 0, m: 74, d: 2.45, g: 0.026 },
+            { at: 5, m: 69, d: 2.45, g: 0.023 },
+            { at: 10, m: 65, d: 2.45, g: 0.021 },
+            { at: 15, m: 64, d: 2.25, g: 0.019 },
+            { at: 19, m: 62, d: 3.15, g: 0.021 }
           ];
-          const hit = ketsuMel.find((n) => n.at === rel);
-          if (hit) triggerNote(hit.m, hit.d, "sine", hit.g);
-          if (rel === 2) triggerViolinNote(74, 1.6, 0.017);
+          const hit = ketsuStream.find((n) => n.at === rel);
+          if (hit) triggerLegatoNote(hit.m, hit.d, "sine", hit.g);
+
+          if (rel === 0) {
+            triggerChord([62, 65, 69, 74, 77], 4.8, "triangle", 0.017);
+          }
+          if (rel === 12) {
+            triggerChord([57, 60, 64, 69, 72], 5.0, "sine", 0.016);
+          }
+          if (rel === 19) {
+            triggerChord([50, 62, 65, 69], 5.2, "sine", 0.015);
+          }
         }
       }
 
@@ -1363,7 +1375,7 @@
     // =========================================================
     // 3. ゲーム状態・隊列・装備・レベル成長・訓練所精算管理
     // =========================================================
-    const SAVE_KEY = "the_dark_mine_save_v15";
+    const SAVE_KEY = "the_dark_mine_save_v17";
 
     let state = {
       screen: "TITLE",
