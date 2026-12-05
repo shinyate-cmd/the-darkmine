@@ -277,7 +277,7 @@
 
   <script>
     // =========================================================
-    // 1. マスターデータ・武器・防具・スキル定義（簡素数値体系）
+    // 1. マスターデータ・武器・防具・スキル定義（強さ比例EXP設計）
     // =========================================================
     const JOBS = {
       attacker: {
@@ -356,32 +356,26 @@
     ];
 
     const WEAPON_BASE_LIST = [
-      // 短剣系
       { cat: "dagger", name: "ダガー", tier: 1, baseAtk: 2, baseMag: 0, price: 45 },
       { cat: "dagger", name: "マインゴーシュ", tier: 2, baseAtk: 3, baseMag: 0, price: 75 },
       { cat: "dagger", name: "脇差", tier: 2, baseAtk: 4, baseMag: 0, price: 95 },
       { cat: "dagger", name: "鎧通し", tier: 3, baseAtk: 5, baseMag: 0, price: 130 },
-      // 剣系
       { cat: "sword", name: "ロングソード", tier: 1, baseAtk: 3, baseMag: 0, price: 60 },
       { cat: "sword", name: "グラディウス", tier: 1, baseAtk: 3, baseMag: 0, price: 55 },
       { cat: "sword", name: "サーベル", tier: 2, baseAtk: 4, baseMag: 0, price: 85 },
       { cat: "sword", name: "エストック", tier: 2, baseAtk: 4, baseMag: 0, price: 90 },
       { cat: "sword", name: "クレイモア", tier: 3, baseAtk: 6, baseMag: 0, price: 145 },
-      // 刀系
       { cat: "katana", name: "日本刀", tier: 2, baseAtk: 5, baseMag: 0, price: 110 },
       { cat: "katana", name: "太刀", tier: 3, baseAtk: 6, baseMag: 0, price: 150 },
-      // 杖系
       { cat: "staff", name: "ワンド", tier: 1, baseAtk: 1, baseMag: 3, price: 60 },
       { cat: "staff", name: "スタッフ", tier: 1, baseAtk: 1, baseMag: 4, price: 70 },
       { cat: "staff", name: "ロッド", tier: 2, baseAtk: 2, baseMag: 5, price: 105 },
       { cat: "staff", name: "セプター", tier: 3, baseAtk: 2, baseMag: 7, price: 150 },
       { cat: "staff", name: "メイス", tier: 2, baseAtk: 4, baseMag: 2, price: 95 },
-      // 槍系
       { cat: "spear", name: "スピア", tier: 1, baseAtk: 3, baseMag: 0, price: 65 },
       { cat: "spear", name: "パイク", tier: 2, baseAtk: 5, baseMag: 0, price: 105 },
       { cat: "spear", name: "一文字槍", tier: 2, baseAtk: 5, baseMag: 0, price: 115 },
       { cat: "spear", name: "十文字槍", tier: 3, baseAtk: 6, baseMag: 0, price: 155 },
-      // 弓系
       { cat: "bow", name: "ショートボウ", tier: 1, baseAtk: 3, baseMag: 0, price: 65 },
       { cat: "bow", name: "ロングボウ", tier: 2, baseAtk: 5, baseMag: 0, price: 110 },
       { cat: "bow", name: "クロスボウ", tier: 2, baseAtk: 5, baseMag: 0, price: 120 },
@@ -390,28 +384,22 @@
     ];
 
     const LEGENDARY_WEAPONS = [
-      // 短剣系
       { id: "leg_vajra", cat: "dagger", name: "ヴァジュラ", isLegendary: true, atk: 12, mag: 6, price: 1200, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_kris", cat: "dagger", name: "クリス", isLegendary: true, atk: 11, mag: 4, price: 1100, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_carnwennan", cat: "dagger", name: "カルンウェナン", isLegendary: true, atk: 12, mag: 5, price: 1250, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
-      // 剣系
       { id: "leg_excalibur", cat: "sword", name: "エクスカリバー", isLegendary: true, atk: 15, mag: 7, price: 1600, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_gram", cat: "sword", name: "グラム", isLegendary: true, atk: 14, mag: 4, price: 1450, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_durandal", cat: "sword", name: "デュランダル", isLegendary: true, atk: 14, mag: 5, price: 1500, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_tyrfing", cat: "sword", name: "ティルヴィング", isLegendary: true, atk: 15, mag: 5, price: 1550, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
-      // 刀系
       { id: "leg_kusanagi", cat: "katana", name: "草薙剣", isLegendary: true, atk: 16, mag: 8, price: 1800, dropFloorMin: 8, dropFloorMax: 8, bossOnly: true, bossId: "midboss_yamata" },
       { id: "leg_muramasa", cat: "katana", name: "村正", isLegendary: true, atk: 15, mag: 4, price: 1550, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_dojikiri", cat: "katana", name: "童子切安綱", isLegendary: true, atk: 15, mag: 5, price: 1600, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
-      // 杖系
       { id: "leg_caduceus", cat: "staff", name: "カドゥケウス", isLegendary: true, atk: 5, mag: 16, price: 1550, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_gambantein", cat: "staff", name: "ガンバンテイン", isLegendary: true, atk: 6, mag: 17, price: 1650, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_ruyi", cat: "staff", name: "如意棒", isLegendary: true, atk: 11, mag: 13, price: 1550, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
-      // 槍系
       { id: "leg_gungnir", cat: "spear", name: "グングニル", isLegendary: true, atk: 15, mag: 5, price: 1550, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_gae_bolg", cat: "spear", name: "ゲイボルグ", isLegendary: true, atk: 14, mag: 4, price: 1500, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_amenonuhoko", cat: "spear", name: "天沼矛", isLegendary: true, atk: 16, mag: 6, price: 1700, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
-      // 弓系
       { id: "leg_gandiva", cat: "bow", name: "ガーンディーヴァ", isLegendary: true, atk: 15, mag: 5, price: 1600, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_amenomakakoyumi", cat: "bow", name: "天之麻迦古弓", isLegendary: true, atk: 15, mag: 6, price: 1650, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false },
       { id: "leg_failnaught", cat: "bow", name: "フェイルノート", isLegendary: true, atk: 14, mag: 4, price: 1500, dropFloorMin: 8, dropFloorMax: 9, bossOnly: false }
@@ -427,21 +415,17 @@
     ];
 
     const ARMOR_BASE_LIST = [
-      // 革鎧系
       { cat: "leather", name: "ハイドアーマー", tier: 1, baseDef: 1, price: 45 },
       { cat: "leather", name: "レザーアーマー", tier: 1, baseDef: 2, price: 60 },
       { cat: "leather", name: "スケールアーマー", tier: 2, baseDef: 3, price: 95 },
-      // ローブ系
       { cat: "robe", name: "魔術師のローブ", tier: 1, baseDef: 1, price: 55 },
       { cat: "robe", name: "聖職者のカウル", tier: 1, baseDef: 2, price: 65 },
       { cat: "robe", name: "巡礼者のクローク", tier: 2, baseDef: 2, price: 85 },
       { cat: "robe", name: "魔術学院のガウン", tier: 3, baseDef: 4, price: 130 },
-      // 甲冑
       { cat: "mail", name: "チェインメイル", tier: 2, baseDef: 4, price: 105 },
       { cat: "mail", name: "ブリガンダイン", tier: 2, baseDef: 4, price: 115 },
       { cat: "mail", name: "プレートアーマー", tier: 3, baseDef: 6, price: 160 },
       { cat: "mail", name: "当世具足", tier: 3, baseDef: 6, price: 170 },
-      // 重装鎧
       { cat: "heavy", name: "フルプレートアーマー", tier: 3, baseDef: 7, price: 190 },
       { cat: "heavy", name: "ゴシックアーマー", tier: 4, baseDef: 9, price: 250 },
       { cat: "heavy", name: "フリューテッドアーマー", tier: 4, baseDef: 9, price: 260 }
@@ -575,32 +559,33 @@
       { floor: 9, reqProgress: 90, name: "地下9階：封印の奈落（最深部）" }
     ];
 
-    // 敵のパラメーターもHP10〜150帯の軽量数値に調整
+    // 敵の強さ（HP・攻・守・ボス/中ボス）に比例させた経験値設計
+    // 雑魚敵は極めて少なく（2〜18）、中ボス・ボスほど大きく獲得できるよう調整
     const ENEMY_TEMPLATES = [
-      { name: "はぐれ盗賊", category: "人間系", minF: 1, maxF: 2, hp: 12, atk: 4, def: 1, eva: 10, gold: 45, exp: 12, traitName: "急所狙い", traitId: "crit_strike" },
-      { name: "武装略奪者", category: "人間系", minF: 2, maxF: 4, hp: 20, atk: 6, def: 3, eva: 8, gold: 85, exp: 22, traitName: "金品強奪", traitId: "steal_gold" },
-      { name: "狂気の元坑夫", category: "人間系", minF: 3, maxF: 5, hp: 28, atk: 8, def: 3, eva: 6, gold: 110, exp: 30, traitName: "道連れの一撃", traitId: "death_counter" },
-      { name: "彷徨う坑夫の亡霊", category: "アンデッド系", minF: 1, maxF: 3, hp: 14, atk: 5, def: 2, eva: 12, gold: 60, exp: 15, traitName: "物理耐性", traitId: "phys_resist" },
-      { name: "骸骨坑道兵", category: "アンデッド系", minF: 2, maxF: 5, hp: 22, atk: 6, def: 3, eva: 6, gold: 95, exp: 25, traitName: "不死の執念", traitId: "undead_endure" },
-      { name: "呪詛の怨霊", category: "アンデッド系", minF: 4, maxF: 8, hp: 42, atk: 10, def: 4, eva: 14, gold: 190, exp: 46, traitName: "呪いの瘴気", traitId: "curse_miasma" },
-      { name: "坑道オオカミ", category: "獣系", minF: 1, maxF: 3, hp: 13, atk: 5, def: 1, eva: 15, gold: 42, exp: 13, traitName: "群れの連携", traitId: "pack_tactics" },
-      { name: "大牙イノシシ", category: "獣系", minF: 2, maxF: 4, hp: 22, atk: 7, def: 2, eva: 6, gold: 80, exp: 23, traitName: "猛突進", traitId: "fierce_charge" },
-      { name: "深淵の魔狼", category: "獣系", minF: 4, maxF: 7, hp: 44, atk: 10, def: 4, eva: 22, gold: 175, exp: 45, traitName: "俊敏", traitId: "agile_beast" },
-      { name: "洞窟カラス", category: "鳥類", minF: 2, maxF: 3, hp: 14, atk: 5, def: 1, eva: 25, gold: 52, exp: 16, traitName: "高空飛行", traitId: "high_flight" },
-      { name: "大翼コウモリ", category: "鳥類", minF: 2, maxF: 5, hp: 20, atk: 6, def: 2, eva: 20, gold: 85, exp: 24, traitName: "超音波撹乱", traitId: "sonic_drain" },
-      { name: "黒翼の怪鳥ロック", category: "鳥類", minF: 5, maxF: 7, hp: 48, atk: 11, def: 5, eva: 22, gold: 210, exp: 55, traitName: "暴風羽ばたき", traitId: "gale_wing" },
-      { name: "坑道イグアナ", category: "爬虫類", minF: 2, maxF: 5, hp: 21, atk: 6, def: 4, eva: 6, gold: 78, exp: 23, traitName: "硬い鱗", traitId: "hard_scales" },
-      { name: "毒沼サラマンダー", category: "爬虫類", minF: 3, maxF: 6, hp: 30, atk: 8, def: 4, eva: 8, gold: 130, exp: 35, traitName: "猛毒の牙", traitId: "venom_fang" },
-      { name: "岩鱗バジリスク", category: "爬虫類", minF: 5, maxF: 8, hp: 52, atk: 11, def: 6, eva: 7, gold: 240, exp: 62, traitName: "石化の睨み", traitId: "petrify_gaze" },
-      { name: "灼熱のワイバーン", category: "ドラゴン系", minF: 6, maxF: 8, hp: 62, atk: 12, def: 6, eva: 14, gold: 280, exp: 72, traitName: "灼熱のブレス", traitId: "fire_breath" },
-      { name: "黒鉄の古竜", category: "ドラゴン系", minF: 7, maxF: 8, hp: 78, atk: 14, def: 8, eva: 10, gold: 380, exp: 87, traitName: "竜の威圧", traitId: "dragon_awe" },
-      { name: "下級レッサーデーモン", category: "悪魔系", minF: 5, maxF: 7, hp: 42, atk: 10, def: 5, eva: 12, gold: 185, exp: 50, traitName: "魔力吸収", traitId: "life_drain" },
-      { name: "拷問官アザゼル", category: "悪魔系", minF: 6, maxF: 8, hp: 58, atk: 12, def: 6, eva: 14, gold: 270, exp: 70, traitName: "悪意の嘲笑", traitId: "hard_to_observe" },
-      { name: "深淵の魔公爵", category: "悪魔系", minF: 7, maxF: 9, hp: 76, atk: 14, def: 7, eva: 15, gold: 360, exp: 88, traitName: "暗黒波動", traitId: "dark_wave" },
-      { name: "堕ちた坑道監視者", category: "堕天使系", minF: 7, maxF: 8, hp: 68, atk: 13, def: 7, eva: 16, gold: 330, exp: 80, traitName: "裁きの閃光", traitId: "pierce_light" },
-      { name: "黒翼の堕天使セラフ", category: "堕天使系", minF: 7, maxF: 9, hp: 82, atk: 15, def: 8, eva: 18, gold: 420, exp: 97, traitName: "偽りの後光", traitId: "false_halo" },
-      { name: "奈落の触手", category: "邪神系", minF: 8, maxF: 9, hp: 74, atk: 14, def: 7, eva: 10, gold: 350, exp: 92, traitName: "再生する肉体", traitId: "regen_body" },
-      { name: "深淵の落とし子", category: "邪神系", minF: 9, maxF: 9, hp: 88, atk: 15, def: 8, eva: 12, gold: 450, exp: 103, traitName: "精神汚染", traitId: "mind_corrupt" },
+      { name: "はぐれ盗賊", category: "人間系", minF: 1, maxF: 2, hp: 12, atk: 4, def: 1, eva: 10, gold: 45, exp: 2, traitName: "急所狙い", traitId: "crit_strike" },
+      { name: "武装略奪者", category: "人間系", minF: 2, maxF: 4, hp: 20, atk: 6, def: 3, eva: 8, gold: 85, exp: 4, traitName: "金品強奪", traitId: "steal_gold" },
+      { name: "狂気の元坑夫", category: "人間系", minF: 3, maxF: 5, hp: 28, atk: 8, def: 3, eva: 6, gold: 110, exp: 6, traitName: "道連れの一撃", traitId: "death_counter" },
+      { name: "彷徨う坑夫の亡霊", category: "アンデッド系", minF: 1, maxF: 3, hp: 14, atk: 5, def: 2, eva: 12, gold: 60, exp: 3, traitName: "物理耐性", traitId: "phys_resist" },
+      { name: "骸骨坑道兵", category: "アンデッド系", minF: 2, maxF: 5, hp: 22, atk: 6, def: 3, eva: 6, gold: 95, exp: 5, traitName: "不死の執念", traitId: "undead_endure" },
+      { name: "呪詛の怨霊", category: "アンデッド系", minF: 4, maxF: 8, hp: 42, atk: 10, def: 4, eva: 14, gold: 190, exp: 10, traitName: "呪いの瘴気", traitId: "curse_miasma" },
+      { name: "坑道オオカミ", category: "獣系", minF: 1, maxF: 3, hp: 13, atk: 5, def: 1, eva: 15, gold: 42, exp: 2, traitName: "群れの連携", traitId: "pack_tactics" },
+      { name: "大牙イノシシ", category: "獣系", minF: 2, maxF: 4, hp: 22, atk: 7, def: 2, eva: 6, gold: 80, exp: 5, traitName: "猛突進", traitId: "fierce_charge" },
+      { name: "深淵の魔狼", category: "獣系", minF: 4, maxF: 7, hp: 44, atk: 10, def: 4, eva: 22, gold: 175, exp: 11, traitName: "俊敏", traitId: "agile_beast" },
+      { name: "洞窟カラス", category: "鳥類", minF: 2, maxF: 3, hp: 14, atk: 5, def: 1, eva: 25, gold: 52, exp: 3, traitName: "高空飛行", traitId: "high_flight" },
+      { name: "大翼コウモリ", category: "鳥類", minF: 2, maxF: 5, hp: 20, atk: 6, def: 2, eva: 20, gold: 85, exp: 5, traitName: "超音波撹乱", traitId: "sonic_drain" },
+      { name: "黒翼の怪鳥ロック", category: "鳥類", minF: 5, maxF: 7, hp: 48, atk: 11, def: 5, eva: 22, gold: 210, exp: 12, traitName: "暴風羽ばたき", traitId: "gale_wing" },
+      { name: "坑道イグアナ", category: "爬虫類", minF: 2, maxF: 5, hp: 21, atk: 6, def: 4, eva: 6, gold: 78, exp: 5, traitName: "硬い鱗", traitId: "hard_scales" },
+      { name: "毒沼サラマンダー", category: "爬虫類", minF: 3, maxF: 6, hp: 30, atk: 8, def: 4, eva: 8, gold: 130, exp: 7, traitName: "猛毒の牙", traitId: "venom_fang" },
+      { name: "岩鱗バジリスク", category: "爬虫類", minF: 5, maxF: 8, hp: 52, atk: 11, def: 6, eva: 7, gold: 240, exp: 13, traitName: "石化の睨み", traitId: "petrify_gaze" },
+      { name: "灼熱のワイバーン", category: "ドラゴン系", minF: 6, maxF: 8, hp: 62, atk: 12, def: 6, eva: 14, gold: 280, exp: 15, traitName: "灼熱のブレス", traitId: "fire_breath" },
+      { name: "黒鉄の古竜", category: "ドラゴン系", minF: 7, maxF: 8, hp: 78, atk: 14, def: 8, eva: 10, gold: 380, exp: 19, traitName: "竜の威圧", traitId: "dragon_awe" },
+      { name: "下級レッサーデーモン", category: "悪魔系", minF: 5, maxF: 7, hp: 42, atk: 10, def: 5, eva: 12, gold: 185, exp: 11, traitName: "魔力吸収", traitId: "life_drain" },
+      { name: "拷問官アザゼル", category: "悪魔系", minF: 6, maxF: 8, hp: 58, atk: 12, def: 6, eva: 14, gold: 270, exp: 14, traitName: "悪意の嘲笑", traitId: "hard_to_observe" },
+      { name: "深淵の魔公爵", category: "悪魔系", minF: 7, maxF: 9, hp: 76, atk: 14, def: 7, eva: 15, gold: 360, exp: 18, traitName: "暗黒波動", traitId: "dark_wave" },
+      { name: "堕ちた坑道監視者", category: "堕天使系", minF: 7, maxF: 8, hp: 68, atk: 13, def: 7, eva: 16, gold: 330, exp: 16, traitName: "裁きの閃光", traitId: "pierce_light" },
+      { name: "黒翼の堕天使セラフ", category: "堕天使系", minF: 7, maxF: 9, hp: 82, atk: 15, def: 8, eva: 18, gold: 420, exp: 20, traitName: "偽りの後光", traitId: "false_halo" },
+      { name: "奈落の触手", category: "邪神系", minF: 8, maxF: 9, hp: 74, atk: 14, def: 7, eva: 10, gold: 350, exp: 17, traitName: "再生する肉体", traitId: "regen_body" },
+      { name: "深淵の落とし子", category: "邪神系", minF: 9, maxF: 9, hp: 88, atk: 15, def: 8, eva: 12, gold: 450, exp: 21, traitName: "精神汚染", traitId: "mind_corrupt" },
       {
         id: "midboss_greater_demon",
         name: "グレーターデーモン",
@@ -612,7 +597,7 @@
         def: 7,
         eva: 14,
         gold: 520,
-        exp: 120,
+        exp: 42,
         isMidBoss: true,
         traitName: "獄炎の支配者",
         traitId: "dark_wave"
@@ -628,7 +613,7 @@
         def: 8,
         eva: 12,
         gold: 780,
-        exp: 173,
+        exp: 64,
         isMidBoss: true,
         traitName: "八頭の猛毒ブレス",
         traitId: "fire_breath"
@@ -644,7 +629,7 @@
         def: 9,
         eva: 15,
         gold: 950,
-        exp: 217,
+        exp: 78,
         isMidBoss: true,
         traitName: "虚無の侵食",
         traitId: "mind_corrupt"
@@ -660,7 +645,7 @@
         def: 10,
         eva: 13,
         gold: 1800,
-        exp: 333,
+        exp: 125,
         isBoss: true,
         traitName: "破滅の瘴気",
         traitId: "abyss_god"
@@ -1083,46 +1068,95 @@
         });
       }
 
+      // タイトルBGM（440ms * 108ステップ = 47.52秒ループ）
+      // ベースの音色（sine/triangleの低音）とリズム（4拍/8拍の重厚な脈動）は維持し、
+      // メロディーに「起（0..27）・承（28..55）・転（56..83）・結（84..107）」の明確な起承転結と強弱のメリハリを付与
+      function emitTitleBass(pos) {
+        const bassBars = [38, 38, 41, 43, 45, 43, 36, 38];
+        const barIdx = Math.floor(pos / 12) % bassBars.length;
+        const beatInBar = pos % 12;
+        const root = bassBars[barIdx];
+
+        if (beatInBar === 0) {
+          triggerNote(root, 2.5, "sine", 0.030);
+          triggerNote(root + 12, 1.4, "triangle", 0.017);
+        } else if (beatInBar === 4) {
+          triggerNote(root, 1.2, "sine", 0.024);
+        } else if (beatInBar === 8) {
+          triggerNote(root + 7, 1.3, "triangle", 0.018);
+        }
+      }
+
       function stepTitleEpic(s) {
-        const pos = s % 128;
-        if (pos < 24) {
-          if (pos % 8 === 0) triggerNote(38, 3.4, "sine", 0.024);
-          if (pos % 4 === 0) triggerNote(50, 1.5, "sine", 0.024);
-          const introNotes = [62, 0, 65, 0, 69, 0, 65, 0];
-          const n = introNotes[pos % introNotes.length];
-          if (n > 0) triggerNote(n, 0.55, "sine", 0.022);
-        } else if (pos < 52) {
-          if (pos % 4 === 0) triggerNote(38, 1.4, "sawtooth", 0.024);
-          if (pos % 4 === 2) triggerNote(45, 1.2, "triangle", 0.02);
-          const buildNotes = [62, 65, 69, 67, 65, 64, 62, 60];
-          triggerNote(buildNotes[pos % buildNotes.length], 0.35, "triangle", 0.02);
-          if ((pos - 24) % 8 === 0) triggerViolinNote(74, 1.35, 0.019);
-          if ((pos - 24) % 8 === 4) triggerViolinNote(72, 1.25, 0.017);
-        } else if (pos < 96) {
-          const rel = pos - 52;
-          const bar = Math.floor(rel / 6);
-          const stepInBar = rel % 6;
-          const bassSeq = [41, 43, 45, 48, 41, 43, 45, 38];
-          if (stepInBar === 0) {
-            triggerNote(bassSeq[bar % bassSeq.length], 2.4, "sine", 0.028);
-          }
-          const arpSeq = [69, 72, 76, 72, 69, 65];
-          triggerNote(arpSeq[stepInBar], 0.42, "triangle", 0.018);
-          const subtleViolin = [
-            { at: 0, midi: 81, dur: 1.5, gain: 0.023 },
-            { at: 7, midi: 79, dur: 1.4, gain: 0.021 },
-            { at: 14, midi: 77, dur: 1.7, gain: 0.022 },
-            { at: 22, midi: 81, dur: 1.5, gain: 0.023 },
-            { at: 29, midi: 84, dur: 1.6, gain: 0.024 },
-            { at: 37, midi: 79, dur: 1.6, gain: 0.021 }
+        const pos = s % 108;
+        emitTitleBass(pos);
+
+        if (pos < 28) {
+          // 【起】静かな坑道の夜明け・主題の提示（控えめ・余白多め）
+          const kiMel = [
+            { at: 2, m: 62, d: 0.9, g: 0.020 },
+            { at: 6, m: 65, d: 0.8, g: 0.021 },
+            { at: 10, m: 69, d: 1.2, g: 0.023 },
+            { at: 16, m: 67, d: 0.8, g: 0.020 },
+            { at: 20, m: 65, d: 0.8, g: 0.021 },
+            { at: 24, m: 64, d: 1.3, g: 0.022 }
           ];
-          const hit = subtleViolin.find((v) => v.at === rel);
-          if (hit) triggerViolinNote(hit.midi, hit.dur, hit.gain);
+          const hit = kiMel.find((n) => n.at === pos);
+          if (hit) triggerNote(hit.m, hit.d, "sine", hit.g);
+          if (pos === 12) triggerViolinNote(74, 1.3, 0.015);
+        } else if (pos < 56) {
+          // 【承】力強く歩みを進める展開・対旋律と弦の広がり
+          const rel = pos - 28;
+          const shoMel = [
+            { at: 0, m: 74, d: 0.7, g: 0.026 },
+            { at: 3, m: 72, d: 0.6, g: 0.024 },
+            { at: 6, m: 69, d: 0.9, g: 0.025 },
+            { at: 10, m: 72, d: 0.7, g: 0.026 },
+            { at: 13, m: 76, d: 1.0, g: 0.028 },
+            { at: 18, m: 74, d: 0.7, g: 0.025 },
+            { at: 21, m: 72, d: 0.7, g: 0.024 },
+            { at: 24, m: 69, d: 1.2, g: 0.025 }
+          ];
+          const hit = shoMel.find((n) => n.at === rel);
+          if (hit) {
+            triggerNote(hit.m, hit.d, "triangle", hit.g);
+            if (rel === 13) triggerViolinNote(81, 1.4, 0.021);
+          }
+          if (rel === 4) triggerViolinNote(77, 1.2, 0.018);
+          if (rel === 20) triggerViolinNote(76, 1.2, 0.018);
+        } else if (pos < 84) {
+          // 【転】深淵の気配とドラマの頂点（半音・短音程の緊張と高揚）
+          const rel = pos - 56;
+          const tenMel = [
+            { at: 0, m: 77, d: 0.65, g: 0.029 },
+            { at: 3, m: 76, d: 0.55, g: 0.028 },
+            { at: 6, m: 73, d: 0.85, g: 0.030 },
+            { at: 10, m: 79, d: 0.75, g: 0.031 },
+            { at: 14, m: 81, d: 1.15, g: 0.033 },
+            { at: 19, m: 79, d: 0.65, g: 0.029 },
+            { at: 22, m: 77, d: 0.65, g: 0.028 },
+            { at: 25, m: 76, d: 1.1, g: 0.027 }
+          ];
+          const hit = tenMel.find((n) => n.at === rel);
+          if (hit) {
+            triggerNote(hit.m, hit.d, "triangle", hit.g);
+            if (rel === 14) triggerViolinNote(84, 1.5, 0.024);
+          }
+          if (rel === 1) triggerNote(65, 0.7, "sine", 0.018);
+          if (rel === 15) triggerNote(69, 0.8, "sine", 0.019);
         } else {
-          if (pos % 8 === 0) triggerNote(38, 3.6, "sine", 0.022);
-          if (pos === 98) triggerViolinNote(74, 1.8, 0.018);
-          if (pos === 108) triggerNote(69, 1.4, "sine", 0.02);
-          if (pos === 118) triggerNote(62, 2.0, "sine", 0.018);
+          // 【結】荘厳な収束と静寂への回帰
+          const rel = pos - 84;
+          const ketsuMel = [
+            { at: 0, m: 74, d: 1.1, g: 0.025 },
+            { at: 5, m: 69, d: 1.0, g: 0.022 },
+            { at: 10, m: 65, d: 1.1, g: 0.020 },
+            { at: 15, m: 64, d: 1.0, g: 0.018 },
+            { at: 19, m: 62, d: 2.0, g: 0.019 }
+          ];
+          const hit = ketsuMel.find((n) => n.at === rel);
+          if (hit) triggerNote(hit.m, hit.d, "sine", hit.g);
+          if (rel === 2) triggerViolinNote(74, 1.6, 0.017);
         }
       }
 
@@ -1329,7 +1363,7 @@
     // =========================================================
     // 3. ゲーム状態・隊列・装備・レベル成長・訓練所精算管理
     // =========================================================
-    const SAVE_KEY = "the_dark_mine_save_v13";
+    const SAVE_KEY = "the_dark_mine_save_v15";
 
     let state = {
       screen: "TITLE",
@@ -1367,7 +1401,16 @@
     }
 
     function getExpForNextLevel(level) {
-      return level * 45;
+      return level * 55;
+    }
+
+    function getEnemyStrengthExp(enemy) {
+      if (typeof enemy.exp === "number" && enemy.exp > 0) {
+        return enemy.exp;
+      }
+      const power = (enemy.maxHp || enemy.hp || 10) * 0.14 + (enemy.atk || 4) * 0.8 + (enemy.def || 1) * 0.6;
+      const bossMult = enemy.isBoss ? 3.2 : enemy.isMidBoss ? 2.1 : 0.45;
+      return Math.max(2, Math.round(power * bossMult));
     }
 
     function getDefaultWeaponForJob(jobKey) {
@@ -1423,7 +1466,6 @@
       const job = JOBS[jobKey];
       const chosenTrait = trait || rollTrait();
       const jitter = () => 0.9 + Math.random() * 0.2;
-      // 初期HPは10前後（8〜14）
       const initHp = Math.max(7, Math.min(15, Math.round(job.base.hp * jitter())));
       const weapon = getDefaultWeaponForJob(jobKey);
       const armor = getDefaultArmorForJob(jobKey);
@@ -1455,7 +1497,6 @@
       };
     }
 
-    // Lv.10でHP 100〜150程度になる成長カーブ
     function applyLevelChange(char, delta) {
       const job = JOBS[char.jobKey];
       const oldLv = char.level || 1;
@@ -1561,7 +1602,6 @@
       let mag = char.baseMag + (wpn.mag || 0);
       let def = char.baseDef + (arm.def || 0);
       let eva = char.baseEva;
-      // 前衛は狙われやすく、後衛は狙われにくい
       let hate = char.baseHate + (isFront ? 55 : -45);
 
       let pctMod = 0;
@@ -1901,7 +1941,7 @@
     els.repeatSpeechBtnGame.addEventListener("click", handleRepeatSpeech);
 
     // =========================================================
-    // 5. 黒鉄の街・宿屋・訓練所・ギルド・商店（売買制）・装備管理
+    // 5. 黒鉄の街・宿屋・訓練所・ギルド・商店（売買制）・病院・装備管理
     // =========================================================
     function showTitle() {
       renderTitleScreen();
@@ -2093,7 +2133,7 @@
           { label: "訓練所（経験値精算・レベルアップ）", onSelect: () => showTrainingHall("訓練所に入った。持ち帰った経験値を使ってレベルアップを行える。") },
           { label: "冒険者ギルド（仲間・前後衛編成・装備変更）", onSelect: () => showGuild("ギルドに入った。") },
           { label: "商店（武器・防具・消耗品の購入と売却）", onSelect: () => showShop("商店に入った。") },
-          { label: "病院（戦闘不能の蘇生）", onSelect: showHospital },
+          { label: "病院（戦闘不能の蘇生・状態異常の治療）", onSelect: () => showHospital() },
           { label: "黒鉄大坑道へ出発する", onSelect: startDungeon },
           { label: "セーブする", onSelect: saveGame }
         ],
@@ -2319,6 +2359,7 @@
     }
 
     function showEquipManageScreen(returnFn, msg = "装備するメンバーを選択してください。") {
+      const invCount = (state.inventory || []).length;
       const choices = state.party.map((c) => {
         const wpn = c.weapon || getDefaultWeaponForJob(c.jobKey);
         const arm = c.armor || getDefaultArmorForJob(c.jobKey);
@@ -2328,7 +2369,7 @@
         };
       });
       choices.push({ label: "戻る", onSelect: () => returnFn() });
-      renderScreen(msg, choices, "", "装備管理", "メンバーを選択してください", true);
+      renderScreen(`${msg}\n予備装備の所持数：${invCount}個`, choices, "", "装備管理", "メンバーを選択してください", true);
     }
 
     function showCharEquipDetail(char, returnFn, msg = "") {
@@ -2344,6 +2385,10 @@
         `防具：${arm.name}（${(ARMOR_CATEGORIES[arm.cat] || ARMOR_CATEGORIES.leather).label}／守+${arm.def || 0}）`
       ];
 
+      if (invWeapons.length === 0 && invArmors.length === 0) {
+        lines.push("\n※付け替え可能な予備装備がありません。");
+      }
+
       const choices = [];
       invWeapons.forEach((w) => {
         choices.push({
@@ -2352,6 +2397,7 @@
             state.inventory = state.inventory.filter((x) => x.uid !== w.uid);
             state.inventory.push(wpn);
             char.weapon = w;
+            soundEngine.playBattleSe("skill_act");
             showCharEquipDetail(char, returnFn, `${char.name}は${w.name}を装備した。`);
           }
         });
@@ -2364,6 +2410,7 @@
             state.inventory = state.inventory.filter((x) => x.uid !== a.uid);
             state.inventory.push(arm);
             char.armor = a;
+            soundEngine.playBattleSe("skill_act");
             showCharEquipDetail(char, returnFn, `${char.name}は${a.name}を装備した。`);
           }
         });
@@ -2506,48 +2553,106 @@
       renderScreen("売却する装備を選択してください。", choices, "", "商店：装備売却", "選択してください", true);
     }
 
-    function showHospital() {
+    function showHospital(customMsg = "") {
+      state.screen = "HOSPITAL";
       soundEngine.setTheme("hospital");
       const fallen = state.party.filter((c) => c.hp <= 0);
-      const fee = 80 * state.floor;
-      const text =
+      const afflicted = state.party.filter(
+        (c) => c.hp > 0 && (c.poisoned || c.bleeding > 0 || c.stunned)
+      );
+      const reviveFee = 80 * state.floor;
+      const cureFee = 25 * state.floor;
+
+      const statusParts = [];
+      if (customMsg) statusParts.push(customMsg);
+      statusParts.push(
         fallen.length === 0
-          ? "病院：戦闘不能のメンバーはいない。"
-          : `病院：戦闘不能のメンバー ${fallen.length} 人（治療費：1人 ${fee} G）。\n※蘇生処置の反動により、レベルが1〜2下がる場合があります。`;
+          ? "・戦闘不能のメンバー：なし"
+          : `・戦闘不能のメンバー：${fallen.length}人（蘇生治療費：1人 ${reviveFee} G ※反動でレベルが1〜2下がる場合があります）`
+      );
+      statusParts.push(
+        afflicted.length === 0
+          ? "・状態異常（毒・出血・行動不能）のメンバー：なし"
+          : `・状態異常のメンバー：${afflicted.length}人（状態異常の治療費：1人 ${cureFee} G）`
+      );
 
-      const choices = fallen.map((c) => ({
-        label: `${c.name}（Lv.${c.level || 1}）を治療する（${fee} G）`,
-        disabled: state.gold < fee,
-        onSelect: () => {
-          state.gold -= fee;
-          const prevLv = c.level || 1;
-          if (prevLv > 1) {
-            const down = Math.min(prevLv - 1, Math.random() < 0.65 ? 1 : 2);
-            applyLevelChange(c, -down);
-          }
-          const eff = getEffectiveStats(c, state.party);
-          c.hp = eff.maxHp;
-          c.poisoned = false;
-          c.bleeding = 0;
-          c.stunned = false;
+      const choices = [];
 
-          let changedMsg = `${c.name}のHPが回復した。`;
-          if ((c.level || 1) < prevLv) {
-            changedMsg += ` 蘇生の反動でレベルが ${prevLv} から ${c.level} に下がった。`;
+      fallen.forEach((c) => {
+        choices.push({
+          label: `${c.name}（Lv.${c.level || 1}）を蘇生治療する（${reviveFee} G）`,
+          disabled: state.gold < reviveFee,
+          onSelect: () => {
+            state.gold -= reviveFee;
+            const prevLv = c.level || 1;
+            if (prevLv > 1) {
+              const down = Math.min(prevLv - 1, Math.random() < 0.65 ? 1 : 2);
+              applyLevelChange(c, -down);
+            }
+            const eff = getEffectiveStats(c, state.party);
+            c.hp = eff.maxHp;
+            c.poisoned = false;
+            c.bleeding = 0;
+            c.stunned = false;
+
+            let changedMsg = `${c.name}は蘇生し、HPと状態異常が回復した。`;
+            if ((c.level || 1) < prevLv) {
+              changedMsg += ` 蘇生の反動でレベルが ${prevLv} から ${c.level} に下がった。`;
+            }
+            if (Math.random() < 0.35) {
+              const others = TRAITS.filter((t) => t !== c.trait);
+              const nextTrait = pickRandom(others);
+              const prevTrait = c.trait;
+              c.trait = nextTrait;
+              changedMsg += ` 特性が「${prevTrait}」から「${nextTrait}」へ変化した。`;
+            }
+            soundEngine.playBattleSe("heal_magic");
+            showHospital(changedMsg);
           }
-          if (Math.random() < 0.35) {
-            const others = TRAITS.filter((t) => t !== c.trait);
-            const nextTrait = pickRandom(others);
-            const prevTrait = c.trait;
-            c.trait = nextTrait;
-            changedMsg += ` 特性が「${prevTrait}」から「${nextTrait}」へ変化した。`;
+        });
+      });
+
+      afflicted.forEach((c) => {
+        const condNames = [
+          c.poisoned ? "毒" : "",
+          c.bleeding > 0 ? "出血" : "",
+          c.stunned ? "行動不能" : ""
+        ].filter(Boolean).join("・");
+
+        choices.push({
+          label: `${c.name}の状態異常［${condNames}］を治療する（${cureFee} G）`,
+          disabled: state.gold < cureFee,
+          onSelect: () => {
+            state.gold -= cureFee;
+            c.poisoned = false;
+            c.bleeding = 0;
+            c.stunned = false;
+            soundEngine.playBattleSe("heal_magic");
+            showHospital(`${c.name}の状態異常（${condNames}）を完全に治療した。`);
           }
-          renderScreen(changedMsg, [{ label: "病院へ戻る", onSelect: showHospital }], "", "病院", "選択してください", true);
-        }
-      }));
+        });
+      });
+
+      if (afflicted.length >= 2) {
+        const totalCureFee = cureFee * afflicted.length;
+        choices.push({
+          label: `全員の状態異常をまとめて治療する（${totalCureFee} G）`,
+          disabled: state.gold < totalCureFee,
+          onSelect: () => {
+            state.gold -= totalCureFee;
+            afflicted.forEach((c) => {
+              c.poisoned = false;
+              c.bleeding = 0;
+              c.stunned = false;
+            });
+            soundEngine.playBattleSe("heal_magic");
+            showHospital("状態異常にかかっていたメンバー全員をまとめて治療した。");
+          }
+        });
+      }
 
       choices.push({ label: "黒鉄の街へ戻る", onSelect: () => showTown("黒鉄の街に戻った。") });
-      renderScreen(text, choices, "", "病院", "選択してください", true);
+      renderScreen(`病院：蘇生や状態異常の治療を行えます。\n\n${statusParts.join("\n")}`, choices, "", "拠点：病院", "選択してください", true);
     }
 
     function saveGame() {
@@ -2573,7 +2678,7 @@
     }
 
     // =========================================================
-    // 6. 薬草・毒消し草・拾得装備・隊列変更＆ダンジョン探索
+    // 6. 薬草・毒消し草・拾得装備・探索中装備変更・隊列変更＆ダンジョン探索
     // =========================================================
     function openHerbTargetMenu(fromBattle = false, battleLogSoFar = "") {
       if (state.items.herb <= 0) return;
@@ -2732,6 +2837,7 @@
       const reqProg = floorObj.reqProgress;
       const frontNames = state.party.filter((p) => isRowFront(p)).map((p) => p.name).join("・") || "なし";
       const backNames = state.party.filter((p) => !isRowFront(p)).map((p) => p.name).join("・") || "なし";
+      const invCount = (state.inventory || []).length;
 
       const text = `${msg}\n\n${floorObj.name} ／ 到達度：${state.progress} / ${reqProg}\n隊列：前衛[${frontNames}] ／ 後衛[${backNames}]`;
       const poisonedMember = state.party.find((c) => c.hp > 0 && c.poisoned);
@@ -2749,6 +2855,10 @@
         { label: getRetreatLabel(2), onSelect: () => moveExplore(-2, 0.48) },
         { label: getRetreatLabel(1), onSelect: () => moveExplore(-1, 0.22) },
         { label: getRetreatLabel(0.5), onSelect: () => moveExplore(-0.5, 0.12) },
+        {
+          label: `装備を変更する（予備装備：${invCount}個）`,
+          onSelect: () => showEquipManageScreen(() => renderExplore("装備を確認・変更した。"), "探索中：装備を変更するメンバーを選択してください。")
+        },
         {
           label: "隊列を組み直す（前衛・後衛）",
           disabled: state.party.length < 2,
@@ -2985,7 +3095,6 @@
       return list;
     }
 
-    // 軽量数値向けダメージ計算（暗算しやすいシンプル式）
     function calcPhysicalDamage(atk, def, mult = 1) {
       const rand = 0.9 + Math.random() * 0.2;
       const base = Math.max(1, atk - Math.floor(def * 0.5));
@@ -2998,7 +3107,6 @@
       return Math.max(1, Math.round(base * mult * rand));
     }
 
-    // 味方物理攻撃時の前衛・後衛＆弓系補正
     function getAllyPhysicalRowFactor(char, targetEnemy) {
       const wpn = char.weapon || getDefaultWeaponForJob(char.jobKey);
       const isBow = wpn.cat === "bow";
@@ -3012,7 +3120,6 @@
           note: ""
         };
       }
-      // 後衛
       if (isBow) {
         return {
           dmgMult: 1.0 * observedBonus,
@@ -3020,7 +3127,6 @@
           note: ""
         };
       }
-      // 後衛かつ弓系以外：距離補正で当たりにくく、ダメージもやや落ちる
       return {
         dmgMult: 0.75 * observedBonus,
         extraEvaPenalty: 18,
@@ -3297,7 +3403,6 @@
     }
 
     function renderBattleSwapRowScreen(logSoFar) {
-      const b = state.battle;
       const hero = state.party[0];
       const frontList = state.party.filter((p) => isRowFront(p));
       const backList = state.party.filter((p) => !isRowFront(p));
@@ -3319,7 +3424,6 @@
         });
       });
 
-      // 空き枠がある場合（3人以下で片方の陣形が2未満）の直接移動
       const heroIsFront = isRowFront(hero);
       const targetRow = heroIsFront ? "back" : "front";
       const targetCount = targetRow === "front" ? frontList.length : backList.length;
@@ -4027,7 +4131,6 @@
       return log.trim();
     }
 
-    // 前衛は狙われやすく、後衛は狙われにくい
     function chooseTargetByHate() {
       const b = state.battle;
       const alive = state.party.filter((p) => p.hp > 0);
@@ -4083,7 +4186,6 @@
             if (p.hp <= 0) return;
             const pEff = getEffectiveStats(p, state.party);
             const st = b.charStates[p.id] || { stance: "normal", damageCut: 0 };
-            // 前衛はダメージを受けやすく、後衛は軽減される
             const rowDmgMult = isRowFront(p) ? 1.0 : 0.72;
             let mult = 0.8 * rowDmgMult * (1 - (st.damageCut || 0));
             if (st.stance === "guard_counter") mult = Math.min(mult, 0.45);
@@ -4226,7 +4328,6 @@
       beginTurn(log.trim(), true);
     }
 
-    // B8〜B9階の強敵撃破時のみ伝説の武器ドロップ抽選（八岐大蛇は草薙剣）
     function rollLegendaryDrop(defeatedEnemies) {
       if (state.floor < 8) return null;
       const yamata = defeatedEnemies.find((e) => e.id === "midboss_yamata");
@@ -4256,7 +4357,7 @@
       if (!b) return false;
       if (b.enemies.every((e) => e.hp <= 0)) {
         const rewardGold = b.enemies.reduce((sum, e) => sum + e.gold, 0);
-        const rewardExp = b.enemies.reduce((sum, e) => sum + (e.exp || 15), 0);
+        const rewardExp = b.enemies.reduce((sum, e) => sum + getEnemyStrengthExp(e), 0);
         const defeatedBoss = b.enemies.find((e) => e.isBoss);
         const defeatedMidBosses = b.enemies.filter((e) => e.isMidBoss);
         const legendDrop = rollLegendaryDrop(b.enemies);
