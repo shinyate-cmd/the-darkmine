@@ -283,6 +283,7 @@
       attacker: {
         id: "attacker",
         name: "攻撃系",
+        desc: "高い攻撃力と連撃・強撃スキルで敵を素早く削る前衛アタッカー。",
         defaultWeaponCat: "sword",
         defaultRow: "front",
         base: { hp: 11, atk: 5, mag: 1, def: 2, eva: 10, hate: 110 },
@@ -291,6 +292,7 @@
       tank: {
         id: "tank",
         name: "タンク系",
+        desc: "高い最大HPと防御力・被ダメ軽減スキルで仲間の盾となる守護役。",
         defaultWeaponCat: "spear",
         defaultRow: "front",
         base: { hp: 14, atk: 3, mag: 1, def: 4, eva: 5, hate: 240 },
@@ -299,6 +301,7 @@
       balanced: {
         id: "balanced",
         name: "バランス系",
+        desc: "攻守と魔力のバランスに優れ、パリィやカウンターなど柔軟に立ち回れる万能型。",
         defaultWeaponCat: "sword",
         defaultRow: "front",
         base: { hp: 11, atk: 4, mag: 3, def: 3, eva: 11, hate: 100 },
@@ -307,6 +310,7 @@
       mage: {
         id: "mage",
         name: "魔術系",
+        desc: "高い魔力で炎・雷・氷などの攻撃術を操り、単体や複数に大ダメージを与える後衛。",
         defaultWeaponCat: "staff",
         defaultRow: "back",
         base: { hp: 8, atk: 2, mag: 6, def: 1, eva: 8, hate: 60 },
@@ -315,6 +319,7 @@
       healer: {
         id: "healer",
         name: "補助・回復系",
+        desc: "体力回復や毒・行動不能の治療、蘇生術でパーティーの継戦能力を支える支援役。",
         defaultWeaponCat: "staff",
         defaultRow: "back",
         base: { hp: 9, atk: 2, mag: 5, def: 2, eva: 11, hate: 70 },
@@ -323,11 +328,24 @@
       evader: {
         id: "evader",
         name: "回避系",
+        desc: "高い回避率と毒・煙幕・奇襲スキルで敵の攻撃をかわしながら翻弄する技巧派。",
         defaultWeaponCat: "bow",
         defaultRow: "back",
         base: { hp: 9, atk: 4, mag: 2, def: 2, eva: 24, hate: 130 },
         growth: { hp: 11, atk: 1.3, mag: 0.4, def: 0.7, eva: 1.2 }
       }
+    };
+
+    const TRAIT_DESCRIPTIONS = {
+      サド: "マゾがいると与ダメ上昇、不在だとやや控えめになる気質。",
+      マゾ: "サドがいると防御と狙われやすさが上昇、不在だと防御が少し下がる気質。",
+      ナルシスト: "単独なら攻守と回避が伸びるが、複数いると空気が乱れやすい性格。",
+      バランス型: "仲間全体の能力を底上げし、一部特性との相乗効果も生む協調性。",
+      逆境型: "HPが3分の1以下になると底力を発揮し、能力が大きく高まる性格。",
+      心配性: "敵から狙われにくくなる慎重な性格。ピンチでは守りを固めやすい。",
+      ヒステリー: "稀に感情が爆発し、敵味方どちらかの行動を乱すことがある気質。",
+      ヒーロー: "仲間との組み合わせで真価を発揮し、突出した力を示す特別な資質。",
+      ヒール: "特定の仲間と組むと大きく強化される一方、単独では前に出やすい気質。"
     };
 
     const WEAPON_CATEGORIES = {
@@ -769,7 +787,6 @@
         osc.stop(now + duration + 0.02);
       }
 
-      // レガート奏法：なめらかなアタックとリリースで音と音の継ぎ目をつなぐ
       function triggerLegatoNote(midi, duration = 1.4, oscType = "sine", gainPeak = 0.022, delay = 0) {
         if (!bgmOn) return;
         ensureAudio();
@@ -819,7 +836,6 @@
         soft.stop(stopAt);
       }
 
-      // 和音（コード）を響かせる
       function triggerChord(midis, duration = 2.0, oscType = "sine", gainPeak = 0.015, delay = 0) {
         if (!bgmOn || !Array.isArray(midis) || midis.length === 0) return;
         midis.forEach((m, idx) => {
@@ -1065,8 +1081,6 @@
         });
       }
 
-      // タイトルBGM（440ms * 108ステップ = 47.52秒ループ）
-      // ベースの音色・リズムは維持しつつ、「転」から「結」にかけての和音の響きと転調感を強め荘厳さを演出
       function emitTitleBass(pos) {
         const bassBars = [38, 38, 41, 43, 45, 43, 36, 38];
         const barIdx = Math.floor(pos / 12) % bassBars.length;
@@ -1088,7 +1102,6 @@
         emitTitleBass(pos);
 
         if (pos < 28) {
-          // 【起】静かな坑道の夜明け：途切れず流れる主題と澄んだ三和音
           const kiStream = [
             { at: 0, m: 62, d: 1.85, g: 0.021 },
             { at: 4, m: 65, d: 1.85, g: 0.022 },
@@ -1103,7 +1116,6 @@
           if (pos === 0) triggerChord([62, 65, 69], 3.8, "sine", 0.012);
           if (pos === 12) triggerChord([60, 64, 67], 3.8, "sine", 0.013);
         } else if (pos < 56) {
-          // 【承】力強く歩みを進める展開：滑らかな旋律線と広がりのある和音
           const rel = pos - 28;
           const shoStream = [
             { at: 0, m: 74, d: 1.55, g: 0.025 },
@@ -1121,7 +1133,6 @@
           if (rel === 0) triggerChord([62, 65, 69, 74], 4.2, "sine", 0.014);
           if (rel === 12) triggerChord([60, 64, 67, 72], 4.4, "sine", 0.015);
         } else if (pos < 84) {
-          // 【転】転調の緊張と荘厳な頂点：厚みを増した和音と堂々たるレガート旋律
           const rel = pos - 56;
           const tenStream = [
             { at: 0, m: 77, d: 1.65, g: 0.029 },
@@ -1148,7 +1159,6 @@
             triggerChord([50, 57], 4.8, "sine", 0.015);
           }
         } else {
-          // 【結】荘厳な収束と深い余韻：重厚な和音から静謐な終止へ
           const rel = pos - 84;
           const ketsuStream = [
             { at: 0, m: 74, d: 2.45, g: 0.026 },
@@ -1953,7 +1963,7 @@
     els.repeatSpeechBtnGame.addEventListener("click", handleRepeatSpeech);
 
     // =========================================================
-    // 5. 黒鉄の街・宿屋・訓練所・ギルド・商店（売買制）・病院・装備管理
+    // 5. キャラクター作成・黒鉄の街・宿屋・訓練所・ギルド・商店・病院
     // =========================================================
     function showTitle() {
       renderTitleScreen();
@@ -2048,62 +2058,85 @@
       );
     }
 
+    function getCurrentDraftNameInput(fallbackName = "冒険者") {
+      const inputEl = document.getElementById("heroNameInput");
+      if (inputEl && inputEl.value.trim()) {
+        return inputEl.value.trim();
+      }
+      return fallbackName;
+    }
+
     function startCharCreate() {
       state.screen = "CHAR_CREATE";
       soundEngine.setTheme("tutorial");
-      rollDraftCharacter("冒険者");
+      state.draftChar = createCharacter("冒険者", "balanced", rollTrait(), true);
+      renderCharCreate();
     }
 
-    function rollDraftCharacter(currentName) {
-      const jobKey = pickRandom(Object.keys(JOBS));
-      state.draftChar = createCharacter(currentName || "冒険者", jobKey, rollTrait(), true);
+    function selectDraftJob(jobKey) {
+      const curName = getCurrentDraftNameInput(state.draftChar ? state.draftChar.name : "冒険者");
+      const chosenJobKey = JOBS[jobKey] ? jobKey : "balanced";
+      state.draftChar = createCharacter(curName, chosenJobKey, rollTrait(), true);
+      renderCharCreate();
+    }
+
+    function rerollDraftPersonalityAndStats() {
+      const curName = getCurrentDraftNameInput(state.draftChar ? state.draftChar.name : "冒険者");
+      const curJobKey = (state.draftChar && state.draftChar.jobKey) || "balanced";
+      state.draftChar = createCharacter(curName, curJobKey, rollTrait(), true);
       renderCharCreate();
     }
 
     function renderCharCreate() {
       const c = state.draftChar;
-      const jobName = JOBS[c.jobKey].name;
+      const job = JOBS[c.jobKey];
       const rowLabel = getRowLabel(c);
       const wCatLabel = (WEAPON_CATEGORIES[c.weapon.cat] || WEAPON_CATEGORIES.sword).label;
+      const traitDesc = TRAIT_DESCRIPTIONS[c.trait] || "個性的な性格。";
+
+      const allJobsText = Object.values(JOBS)
+        .map((j) => {
+          const mark = j.id === job.id ? "【選択中】" : "・";
+          return `${mark}${j.name}（${j.defaultRow === "front" ? "前衛" : "後衛"}）：${j.desc}`;
+        })
+        .join("\n");
+
       const candidateText = [
         `名前：${c.name}`,
-        `職業：${jobName}（Lv.1・${rowLabel}） ／ 特性：${c.trait}`,
-        `HP ${c.baseMaxHp} ／ 攻 ${c.baseAtk} ／ 魔 ${c.baseMag} ／ 守 ${c.baseDef} ／ 回 ${c.baseEva}%`,
-        `初期武具：${c.weapon.name}（${wCatLabel}）／ ${c.armor.name}`
+        `職業：${job.name}（Lv.1・${rowLabel}）`,
+        `職業の説明：${job.desc}`,
+        `性格（特性）：${c.trait}（ランダム） — ${traitDesc}`,
+        `能力値（ランダム）：HP ${c.baseMaxHp} ／ 攻 ${c.baseAtk} ／ 魔 ${c.baseMag} ／ 守 ${c.baseDef} ／ 回 ${c.baseEva}%`,
+        `初期武具：${c.weapon.name}（${wCatLabel}）／ ${c.armor.name}`,
+        `【職業一覧】\n${allJobsText}`
       ].join("\n");
 
       const inputHtml = `<label for="heroNameInput">主人公の名前: </label><input id="heroNameInput" type="text" value="${c.name}" maxlength="16" />`;
 
-      renderScreen(
-        candidateText,
-        [
-          {
-            label: "決定する",
-            onSelect: () => {
-              const inputEl = document.getElementById("heroNameInput");
-              const finalName = (inputEl && inputEl.value.trim()) || c.name || "冒険者";
-              state.draftChar.name = finalName;
-              state.party = [state.draftChar];
-              normalizeRowAssignments(state.party);
-              state.guildPool = generateGuildPool();
-              state.checkpoint = null;
-              showTown("黒鉄の街に到着した。");
-            }
-          },
-          {
-            label: "やり直す",
-            onSelect: () => {
-              const inputEl = document.getElementById("heroNameInput");
-              const curName = (inputEl && inputEl.value.trim()) || c.name;
-              rollDraftCharacter(curName);
-            }
+      const choices = [
+        {
+          label: "この内容で決定する",
+          onSelect: () => {
+            const finalName = getCurrentDraftNameInput(c.name || "冒険者");
+            state.draftChar.name = finalName;
+            state.party = [state.draftChar];
+            normalizeRowAssignments(state.party);
+            state.guildPool = generateGuildPool();
+            state.checkpoint = null;
+            showTown("黒鉄の街に到着した。");
           }
-        ],
-        inputHtml,
-        "キャラクター作成",
-        "選択してください",
-        true
-      );
+        },
+        {
+          label: "性格と能力値を引き直す（ランダム）",
+          onSelect: rerollDraftPersonalityAndStats
+        },
+        ...Object.values(JOBS).map((j) => ({
+          label: `職業を選ぶ：${j.name}${j.id === job.id ? "（選択中・再抽選）" : ""}`,
+          onSelect: () => selectDraftJob(j.id)
+        }))
+      ];
+
+      renderScreen(candidateText, choices, inputHtml, "キャラクター作成", "職業の選択や性格・能力値の引き直しを行い、決定してください", true);
     }
 
     function settleReturnedExp() {
